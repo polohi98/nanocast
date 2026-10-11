@@ -57,12 +57,11 @@ struct CurrencyConverter {
             answer?.rateFeeds = feeds
             return answer
         case .unavailable:
-            message = String(
-                localized: "Exchange rates unavailable — check your connection.", bundle: .module)
+            message = "Exchange rates unavailable — check your connection."
         case .unquoted(let code, let target):
             // Only an implicit regional target can fall back to the amount as typed.
             if target, let answer { return answer }
-            message = String(localized: "No exchange rate for \(code).", bundle: .module)
+            message = "No exchange rate for \(code)."
         }
         return CalcResult(expression: query, payload: .error(message: message), rateFeeds: feeds)
     }

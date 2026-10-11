@@ -6,10 +6,11 @@ affected behavior, tests and supported platforms before changing either.
 
 ## Posture
 
-Nanocast supports macOS 26 and later, with macOS 27 strongly preferred. Use Swift 6 with complete
-strict concurrency checking. Prefer modern Apple APIs such as Observation and `SMAppService`.
-Check the SDK and compiler used locally and in CI. Guard newer APIs where necessary to keep
-macOS 26 working.
+Nanocast supports macOS 27 and later, on Apple silicon only. Use Swift 6 with complete strict
+concurrency checking. Prefer modern Apple APIs such as Observation and `SMAppService`. Check the SDK
+and compiler used locally and in CI. Every macOS 27 API is available unconditionally, so no
+`#available` check or runtime OS-version branch exists. Do not introduce compatibility layers,
+migration scaffolding or speculative fallbacks.
 
 Treat deprecated APIs as defects. Replace them in the code you touch when the successor supports
 the required behavior. Keep an older call only where a supported system still needs it. Delete
@@ -31,7 +32,7 @@ setting runs only when the user asks and can be reversed: Bluetooth power, the H
 Full detail in [architecture.md](architecture.md); the rules a new feature has to satisfy:
 
 - **One folder per feature** under `Nanocast/Features/<Name>/`. Keep small features flat and group
-  larger ones by function, such as `AI/Chat/` and `AI/PlanUsage/`. Within a feature, use `Model/`
+  larger ones by function, such as `WindowManagement/Layouts/` and `WindowManagement/Rooms/`. Within a feature, use `Model/`
   for decisions, `Service/` for effects, `UI/` for views and coordinators, and `Settings/` for panes
   when these divisions help navigation.
 - A component that can build and run its tests independently can live under `Packages/`. Keep the
@@ -68,7 +69,6 @@ fit the table.
 | `Monitor`     | Watches an external stream and reports changes; owns no policy                |
 | `Scanner`     | Reads the filesystem or system state to produce candidates                    |
 | `Runner`      | Performs one effectful operation on request                                   |
-| `Scheduler`   | Repeats work on a timer whose tolerance lets macOS coalesce the wake          |
 | `Launcher`    | An `NSWorkspace.open` wrapper specifically                                    |
 | `Center`      | The Carbon registration layer specifically                                    |
 | `Access`      | One surface's raw platform reads, shared so its walkers cannot disagree       |
@@ -77,12 +77,12 @@ fit the table.
 | `Catalog`     | Pure static namespace over a built-in list                                    |
 | `Index`       | A searchable collection, rebuilt as its inputs change                         |
 | `Engine`      | A pure evaluator: input → output                                              |
-| `Lexer`       | Splits text into classified token ranges in one pass; never rejects input     |
 | `Policy`      | A pure decision: no state, no effects                                         |
 | `Remapper`    | Keeps one HID key mapping on every matching device, including later arrivals  |
 | `Lock`        | Holds a cross-process exclusive claim that the kernel frees on exit           |
 | `Link`        | One process's typed line to another of this app's processes                   |
 | `Mirror`      | Keeps two processes' copies of shared state in step                           |
+| `Library`     | Another process's collection, read locally and changed through its owner      |
 
 Use `Manager` for a type that owns both lifecycle and policy. For example, `ClipboardManager` owns
 polling, capture policy and the paste handshake. `HotKeyManager` persists bindings and drives Carbon
@@ -121,9 +121,11 @@ Match the surrounding code. Beyond that:
 ## Concurrency and lifetime
 
 - Keep UI and app state on `@MainActor`. Use synchronous calls for short operations. Preserve callback
-  return values and event ordering. The project and packages leave default isolation unchanged.
+  return values and event ordering. The compiler default stays `nonisolated`, so write `@MainActor`
+  on a type unless there is a reason not to.
 - Prefer structured concurrency when work is asynchronous. Move blocking I/O and expensive computation
-  off the main actor. Prefer `@concurrent` for an async function that must leave its caller's actor.
+  off the main actor. `SWIFT_APPROACHABLE_CONCURRENCY` is on, so a `nonisolated` async function runs on
+  its caller's actor. Mark one that must leave it `@concurrent`.
   Reserve `Task.detached` for independent work with explicit lifetime and cancellation handling.
 - Prefer the owner's existing isolation. Introduce a dedicated actor only when concurrent access
   to mutable state requires independent isolation. Avoid unnecessary actor hops and preserve event
@@ -157,12 +159,7 @@ Match the surrounding code. Beyond that:
 
 Two gotchas worth knowing before they cost an afternoon:
 
-- **`withObservationTracking`'s `onChange` is a willSet hook.** It fires _before_ the write lands, so a
-  re-read must be deferred into a `Task`, which is also where the tracking is re-armed, since the
-  closure is one-shot. `AppCore` has one helper for this, `track`: reuse it there instead of writing
-  another loop. Elsewhere prefer `for await` over `Observations` in an owned, cancelled task. It yields
-  the current value first, then the latest value after each change, so quick writes can merge into one.
-  Keep `withObservationTracking` where the first read must be synchronous.
+- **`withContinuousObservation` reports its first event one main-actor turn late.** A change made in that turn shows only as a new value in the first event. `observeChanges(of:onChange:)` (`Platform/ObservationChanges.swift`) compares the first read against the value at registration, so use it to react to a change outside a view, and store the token it returns. `AppCore.track` is the shape to copy. A debounced reaction keeps the one-shot `withObservationTracking` instead, because tracking stops until the next save re-arms it. `SettingsFileRepository` does this.
 - **A signpost interval leaks if the wrapped work throws.** The `.end` emit is skipped on the throw path
   unless it is in a `defer`. `Signposts.interval` already does this.
 
@@ -181,9 +178,8 @@ Use `@Observable` for UI state rather than `ObservableObject` or `@Published`:
 
 ## Performance and memory
 
-- **Memory.** Aim for about 100 MB of RAM or less with Extensions off. With Extensions on, usage
-  varies by workload. For 30–40 installed extensions, the rough target is under 350 MB total. Keep
-  memory as low as possible after the palette closes, ideally back at baseline.
+- **Memory.** Stay under 100 MB of resident memory, always. No feature is worth going over. Memory
+  returns to baseline after the palette closes.
 - Keep launch work small. Defer optional work until first use when possible. Preserve the order of
   startup operations that depend on one another.
 - Avoid repeated work on the palette's summon and render paths.
@@ -215,51 +211,15 @@ its change history.
 ## Accessibility
 
 Every custom control carries a label and the traits that describe it. The palette is an entirely custom
-control surface, so nothing comes for free: a row, a keycap chip, a footer pill and a dialog button all
+control surface, so nothing comes for free — a row, a keycap chip, a menu row and a dialog button all
 need saying explicitly. Adding it as the view is written costs a line; retrofitting it costs a rewrite.
 
-A label on a stack lands on each child, so a labelled stack is made one element first with
-`.accessibilityElement(children:)`. Inside `.textSelection(.enabled)` a `Text` given a label is an
-AppKit element whose label lookup calls itself until the stack overflows (the crash in #1860).
+## Language
 
-## Localization
+Nanocast is English only. It ships no string catalog and no translations.
 
-Nanocast ships English plus German, Spanish, French, Japanese, Korean, Portuguese, Russian and
-Simplified Chinese. App strings live in `Nanocast/Resources/Localizable.xcstrings`. Calculator
-answers use the engine's own `Resources/Localizable.xcstrings` and `String(localized:bundle:)`
-with `.module`. Run `./Scripts/sync-strings.sh` to update both catalogs from the compiler's extracted
-keys. The six privacy prompts live in `InfoPlist.xcstrings`, keyed by their `Info.plist` key.
-
-- **SwiftUI's own initializers localize literals already**: `Text("…")`, `Button("…")`, `.help("…")`
-  and the rest take a `LocalizedStringKey`. A `String` _variable_ passed to them is shown verbatim, so
-  the place that wrote the English is the place that localizes it.
-- **A view that only ever labels takes `LocalizedStringResource`**, so its callers pass plain literals
-  and the compiler still extracts them: `SettingsRowTitle`, `SettingsAnchor`, `SettingsSearchEntry`,
-  `FormRow`, `FeatureSwitchSection`, `SettingsEditorHeader`, `SettingsFilterField`.
-- **A `LocalizedStringResource` becomes a `String` through `resolved()`**, never `String(localized:)`:
-  that overload can skip the bundle's string-table cache and reparse the whole table on every call.
-- **Everything that also carries runtime text keeps `String`**, and its literal callers write
-  `String(localized: "…")`: dialogs, HUD messages, `PopoverMenuItem`, AppKit menus and windows,
-  `LocalizedError`, and every model `title`. `Model/` files use it too; it is Foundation.
-- **One sentence is one literal.** Never assemble one with `+` or from localized fragments: the
-  translation has to be free to reorder it. A long one is a `"""` literal with `\` continuations.
-  Interpolate data (a name, a count), never a phrase.
-- **A count is one interpolated string** (`"\(count) items"`) with plural variations in the catalog, never
-  a `== 1 ?` branch.
-- **Not language, not in the catalog**: glyphs, separators and samples are `Text(verbatim:)`.
-- **Never localized**: anything from macOS or the user (app and pane names, user content) and
-  persisted formats, identifiers, log text, prompts sent to a model, and what the calculator parses.
-- **Nanocast's own command names are translated and stay findable in English**: `CommandID`,
-  `SystemAction` and `WindowCommand` keep their English source as `englishName`, which the launcher
-  indexes as an alternate title.
-
-On a fresh installation, Nanocast selects the Mac's primary language if supported, otherwise English,
-and saves that choice before any localization lookup. It does not keep following the Mac's language.
-Settings › General › Language writes the same per-app `AppleLanguages` key as System Settings ›
-Language & Region › Applications, and it applies on relaunch. An empty or unshipped stored list still
-launches in English. Because that key also changes
-`Locale.preferredLanguages` for this process, anything that indexes what the user _types_ (app
-names, emoji keywords) reads macOS's own list through `SystemLanguages.preferred` instead.
+- Write UI text as a plain string literal. Do not add `String(localized:)`, `LocalizedStringResource` or a `.xcstrings` catalog.
+- A count picks its form in place: `count == 1 ? "1 item" : "\(count) items"`.
 
 ## What is actually checked
 

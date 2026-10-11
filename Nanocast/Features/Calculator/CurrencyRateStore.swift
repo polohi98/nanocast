@@ -196,7 +196,7 @@ final class CurrencyRateStore {
             case .fiat: ""
             case .crypto: "/crypto?symbols=" + CurrencyFeed.cryptoCodes.joined(separator: ",")
             }
-        let url = URL(string: "https://tinycast.dev/api/v1/currencies" + path)!
+        let url = URL(string: "https://backend.raycast.com/api/v1/currencies" + path)!
         let request = URLRequest(url: url, timeoutInterval: 5)
         let (data, response) = try await session.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {

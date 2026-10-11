@@ -1,7 +1,6 @@
 import AppKit
 import CalculatorEngine
 
-/// Owns copying a calculation out: the inline card records history, a history row never re-records.
 @MainActor
 final class CalculatorCoordinator {
     private let calcHistory: CalculatorHistoryStore
@@ -24,19 +23,17 @@ final class CalculatorCoordinator {
         Task { [rates = core.currencyRates] in await rates.refresh(feeds, force: true) }
     }
 
-    /// Both the ⌃⇧X chord and the menu row land here, so neither can skip the confirmation.
     func deleteAllHistory() async {
         guard
             await core.confirm(
-                title: String(localized: "Clear calculation history?"),
-                message: String(localized: "Every past calculation goes. This can't be undone."),
+                title: "Clear calculation history?",
+                message: "Every past calculation goes. This can't be undone.",
                 symbol: PaletteMode.calculatorHistory.systemImage,
-                confirmTitle: String(localized: "Clear History"))
+                confirmTitle: "Clear History")
         else { return }
         calcHistory.clearAll()
     }
 
-    /// History records the canonical answer; only what reaches the pasteboard is localized.
     private var format: CalcNumberFormat { core.calcNumberFormat }
 
     func copyCalculatorResult(_ result: CalcResult) {
@@ -44,7 +41,6 @@ final class CalculatorCoordinator {
         copyHistoryEntry(entry)
     }
 
-    /// `⌘↵` on the card: the answer becomes the query, so the next step chains onto it.
     @discardableResult
     func putAnswerInSearchBar(_ result: CalcResult) -> Bool {
         guard result.canChain, !core.palette.isComposing, let entry = calcHistory.record(result)

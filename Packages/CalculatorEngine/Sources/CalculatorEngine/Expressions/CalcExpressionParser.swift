@@ -67,7 +67,6 @@ struct CalcExpressionParser {
         }
     }
 
-    /// A target that ends its scope stays trailing, so `10kg + 500g to lb` converts the whole sum.
     private func peekConversion() -> (name: String, end: Int)? {
         guard position < tokens.count, CalcUnits.isConnector(tokens[position]),
             let target = CalcQuantity.conversionPrefix(tokens, at: position + 1),
@@ -177,14 +176,13 @@ struct CalcExpressionParser {
                 let rhsName = rhs.category.displayName
                 return fail(
                     op == .add
-                        ? String(localized: "Cannot add \(lhsName) and \(rhsName).", bundle: .module)
-                        : String(localized: "Cannot subtract \(lhsName) and \(rhsName).", bundle: .module))
+                        ? "Cannot add \(lhsName) and \(rhsName)."
+                        : "Cannot subtract \(lhsName) and \(rhsName).")
             }
             if lhs.category == .temperature, lhs.symbol != rhs.symbol {
                 return fail(
-                    String(localized: "Cannot combine temperatures with different units.", bundle: .module))
+                    "Cannot combine temperatures with different units.")
             }
-            // Composite ("5 feet 3 inches") answers in its leading unit; `+`/`-` in the last.
             if implicit {
                 guard let converted = convertedMeasurement(right.amount, from: rhs, to: lhs) else {
                     return nil
@@ -209,20 +207,13 @@ struct CalcExpressionParser {
         case (.unit(let lhs), .currency):
             return fail(
                 op == .add
-                    ? String(
-                        localized: "Cannot add \(lhs.category.displayName) and Currency.", bundle: .module)
-                    : String(
-                        localized: "Cannot subtract \(lhs.category.displayName) and Currency.",
-                        bundle: .module))
+                    ? "Cannot add \(lhs.category.displayName) and Currency."
+                    : "Cannot subtract \(lhs.category.displayName) and Currency.")
         case (.currency, .unit(let rhs)):
             return fail(
                 op == .add
-                    ? String(
-                        localized: "Cannot add Currency and \(rhs.category.displayName).", bundle: .module)
-                    : String(
-                        localized: "Cannot subtract Currency and \(rhs.category.displayName).",
-                        bundle: .module))
-        // A bare number takes the unit beside it; adjacency stays silent, being a half-typed unit.
+                    ? "Cannot add Currency and \(rhs.category.displayName)."
+                    : "Cannot subtract Currency and \(rhs.category.displayName).")
         case (.unit, .scalar), (.currency, .scalar):
             guard !implicit else { return nil }
             return CalcValue(
@@ -250,7 +241,7 @@ struct CalcExpressionParser {
             return combine(left, right, dividing: false)
         default:
             return fail(
-                String(localized: "Multiplication of these unit values is not supported.", bundle: .module))
+                "Multiplication of these unit values is not supported.")
         }
     }
 
@@ -278,7 +269,7 @@ struct CalcExpressionParser {
             }
             guard lhs.category != .temperature else {
                 return fail(
-                    String(localized: "Division of temperature values is not supported.", bundle: .module))
+                    "Division of temperature values is not supported.")
             }
             let numerator = left.amount * lhs.factor
             let denominator = right.amount * rhs.factor
@@ -328,7 +319,7 @@ struct CalcExpressionParser {
             let dimension = combined.dimension
         else {
             return fail(
-                String(localized: "Multiplication of these unit values is not supported.", bundle: .module))
+                "Multiplication of these unit values is not supported.")
         }
         let base =
             dividing
@@ -534,7 +525,7 @@ struct CalcExpressionParser {
     }
 
     private mutating func failComparison() -> Double? {
-        issue = String(localized: "Cannot compare values with different dimensions.", bundle: .module)
+        issue = "Cannot compare values with different dimensions."
         return nil
     }
 
@@ -586,7 +577,6 @@ struct CalcExpressionParser {
         return converted(value, to: target.name)
     }
 
-    /// A lone unit or currency implies an amount of 1, the way `eur to usd` already does.
     private mutating func parseScopedValue(upTo end: Int) -> CalcValue? {
         if end - position == 1, case .ident(let name) = tokens[position],
             let kind = dimension(named: name)
@@ -647,8 +637,7 @@ struct CalcExpressionParser {
             return nil
         case .unit(let from):
             if let to = CalcUnits.byName[targetName] ?? compoundTarget(targetName) {
-                if !from.isCompatible(with: to), CalcUnits.reciprocal(from, to, fuelRatio: value.isFuelRatio)
-                {
+                if !from.isCompatible(with: to), CalcUnits.reciprocal(from, to, fuelRatio: value.isFuelRatio) {
                     guard let output = CalcUnits.reciprocalValue(value.effective, from: from, to: to)
                     else { return nil }
                     return CalcValue(amount: output, kind: .unit(to))
@@ -660,10 +649,7 @@ struct CalcExpressionParser {
                 }
                 guard from.isCompatible(with: to) else {
                     return fail(
-                        String(
-                            localized:
-                                "Cannot convert \(from.category.displayName) to \(to.category.displayName).",
-                            bundle: .module))
+                        "Cannot convert \(from.category.displayName) to \(to.category.displayName).")
                 }
                 guard let output = convertedMeasurement(value.effective, from: from, to: to), output.isFinite
                 else { return nil }
@@ -671,10 +657,7 @@ struct CalcExpressionParser {
             }
             if CalcCurrency.byName[targetName] != nil {
                 return fail(
-                    String(
-                        localized:
-                            "Cannot convert \(from.category.displayName) to \(CalcCurrency.categoryName).",
-                        bundle: .module))
+                    "Cannot convert \(from.category.displayName) to \(CalcCurrency.categoryName).")
             }
             return nil
         case .currency(let from):
@@ -685,10 +668,7 @@ struct CalcExpressionParser {
             }
             if let to = CalcUnits.byName[targetName] {
                 return fail(
-                    String(
-                        localized:
-                            "Cannot convert \(CalcCurrency.categoryName) to \(to.category.displayName).",
-                        bundle: .module))
+                    "Cannot convert \(CalcCurrency.categoryName) to \(to.category.displayName).")
             }
             return nil
         }

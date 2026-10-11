@@ -1,8 +1,8 @@
 # Nanocast
 
 Nanocast is a native macOS menu-bar launcher built with SwiftUI and AppKit. It runs as an accessory
-with no Dock icon and has no third-party dependencies. It supports macOS 26 and later and requires
-Swift 6 with complete strict concurrency checking.
+with no Dock icon and has no third-party dependencies. It supports macOS 27 and later on
+Apple silicon only, and requires Swift 6 with complete strict concurrency checking.
 
 ## Working in this checkout
 
@@ -17,12 +17,13 @@ Keep the change focused on the requested behavior.
 | Views, appearance or icons                                             | [UI](docs/ui.md)                              |
 | Building, running or generating data                                   | [Development](docs/development.md)            |
 | Tests and verification                                                 | [Testing](docs/testing.md#definition-of-done) |
-| Packaging or shipping                                                  | [Release](docs/release.md)                    |
+| Packaging or shipping, including the Homebrew cask in `Casks/`         | [Release](docs/release.md)                    |
 
-Strongly prefer modern Apple APIs, including macOS 27 APIs where they improve the implementation.
-Preserve macOS 26 support and check availability against the SDKs used locally and in CI.
-Treat deprecated APIs as defects unless a supported system still needs them. Delete obsolete
-wrappers and avoid speculative compatibility layers. See [platform choices](docs/standards.md#posture).
+Always use the modern Apple API. Every macOS 27 API is available unconditionally, so write no
+`#available` check or OS-version branch. Verify an API against the SDK used by the build and CI.
+A deprecated API is a defect. Migrate call sites directly: no wrapper for an old spelling, migration
+scaffolding, compatibility layer, Intel slice or speculative fallback. Carbon is the deliberate
+exception, see [platform choices](docs/standards.md#posture).
 
 ## Non-negotiables
 
@@ -37,15 +38,18 @@ wrappers and avoid speculative compatibility layers. See [platform choices](docs
   folders, and pure packages. Inject environment inputs such as the clock and rates. Keep the
   purity check in `.swiftlint.yml` covering these files when moving them.
 - **Concurrency.** Prefer existing isolation. Keep short UI work synchronous on `@MainActor` and
-  preserve callback ordering. Introduce a dedicated actor only when concurrent access to mutable
-  state requires independent isolation. Move expensive or blocking work off the main actor.
+  preserve callback ordering. The compiler default is `nonisolated`, so write `@MainActor` on a type.
+  Approachable concurrency is on, so a `nonisolated` async function runs on its caller's actor. Mark
+  one that blocks or computes `@concurrent`. Introduce a dedicated actor only when concurrent access
+  to mutable state requires independent isolation.
   Give tasks an owner and handle cancellation and teardown. After suspension, recheck cancellation,
   operation identity and destination where they can change.
   See [Concurrency and lifetime](docs/standards.md#concurrency-and-lifetime).
 - **Settings.** Decide separately whether each preference belongs in
   [backups](docs/features/backup.md#invariants) and [settings.json](docs/features/settings-file.md#adding-a-setting).
-  Neither may grant a capability. Only mirrored preferences get a `SettingsFileKey` and a binding
-  in `SettingsFileSchema`. Keep content and machine-specific state out of the settings file.
+  Neither may grant a capability: `clipboardTextSearchEnabled` stays out of both. Only mirrored
+  preferences get a `SettingsFileKey` and a binding in `SettingsFileSchema`. Keep content and
+  machine-specific state out of the settings file.
 - **Networking.** Use a private `.ephemeral` session with `urlCache = nil`. Never use
   `URLSession.shared`. Add storage, retries or refresh logic only when the feature needs them.
 - **Launcher.** Use `AppEntry.Kind` for sections and visibility categories. Never infer them from
@@ -55,10 +59,8 @@ wrappers and avoid speculative compatibility layers. See [platform choices](docs
 - **Dialogs.** Use `DialogController` for questions and `HUDPresenter` for reports. Settings panes
   use SwiftUI's `confirmationDialog` or `alert` as sheets. Never use `NSAlert` or system popovers.
 - **Data.** Key persisted state by `Bundle.main.bundleIdentifier` so Nanocast Dev stays separate
-  from the installed app. Preserve user data across upgrades. Add migrations when necessary.
-  Follow each feature's compatibility and recovery requirements. Track temporary migrations
-  and their removal in [migrations.md](docs/migrations.md).
-- **Generated files.** Regenerate `*.generated.swift` and `Resources/EmojiKeywords/` with the
+  from the installed app. Follow each feature's recovery requirements.
+- **Generated files.** Regenerate `*.generated.swift` with the
   [owning scripts](docs/development.md#generated-data). Never edit them by hand.
 
 ## Conventions
@@ -67,11 +69,10 @@ wrappers and avoid speculative compatibility layers. See [platform choices](docs
 - Prefer [one-line comments](docs/standards.md#comments) under 100 characters. Explain non-obvious
   constraints or invariants. Use multiple lines only when a public contract or safety requirement
   needs more explanation.
-- Use the owning target's `Localizable.xcstrings` and one literal per sentence. Use `bundle: .module`
-  in packages. After batching user-facing string changes, run `./Scripts/sync-strings.sh` once and
-  translate all eight languages. See [Localization](docs/development.md#localization).
-- Use `IconTile` in Settings, the main launcher list and widgets. Dedicated feature lists use
-  `ResultRowSymbol`. Follow the [icon pack](docs/ui.md#icon-pack) for symbols and tints.
+- Nanocast is English only. Write user-facing text as plain literals, never `String(localized:)` or a
+  string catalog. See [Language](docs/standards.md#language).
+- Use `IconTile` for every symbol icon. Follow the [icon pack](docs/ui.md#icon-pack) for symbols and
+  tints.
 - Xcode owns signing and packaging. Keep `Nanocast.xcodeproj` and `Package.swift` in sync for
   targets, resources and dependencies. Both discover Swift files in their target folders.
 - Use Swift Testing with isolated fixtures. Keep unit tests away from shared defaults, the general
@@ -85,3 +86,8 @@ inputs. The test action builds Debug. Check for new warnings. Keep `build/Derive
 builds and reuse results only when the relevant inputs match.
 
 Check documentation and tooling changes directly. Update any docs made inaccurate by the change.
+
+Fold the change into the fork commit it belongs to, without asking: `git commit --fixup=<commit>`, then
+`GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash <snapshot>`, where `<snapshot>` is the
+`Rename upstream <sha> to Nanocast` commit. A new feature gets its own `feat` commit. Pushing stays
+with the human.

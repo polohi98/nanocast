@@ -2,7 +2,6 @@ import CalculatorEngine
 import SwiftUI
 
 extension AppCore {
-    /// Reads both observables, so a changed setting or region re-renders every calculator surface.
     var calcNumberFormat: CalcNumberFormat { regionNumberFormat.format(for: settings.calcNumberStyle) }
 }
 
@@ -153,12 +152,10 @@ private struct RatesFreshness: View {
     }()
 }
 
-/// Dims the words that join an expression, so the values they join read first.
 private enum CalcSyntax {
     static func highlighted(_ text: String) -> AttributedString {
         var attributed = AttributedString()
         let words = text.split(separator: " ", omittingEmptySubsequences: false)
-        // Rebuilt word by word, so a connector is only ever matched whole — `min` is not `in`.
         for (index, word) in words.enumerated() {
             if index > 0 { attributed.append(AttributedString(" ")) }
             var piece = AttributedString(String(word))
@@ -175,7 +172,6 @@ private enum CalcSyntax {
         return attributed
     }
 
-    /// `in` joins two units and follows one; in `10 in in cm` only the second joins.
     private static func isConnector(
         _ word: Substring, at index: Int, of words: [Substring]
     ) -> Bool {
@@ -185,7 +181,6 @@ private enum CalcSyntax {
         return words[index + 1].lowercased() != "in"
     }
 
-    /// Words only, never a unit: `min` and `in` are also units, so they are matched by position.
     private static let connectors: Set<String> = [
         "to", "of", "off", "on", "as", "from", "ago", "at", "tip", "ratio", "average", "avg",
         "mean", "sum", "total", "round", "nearest", "and", "is", "what", "the", "next", "last",
@@ -193,13 +188,12 @@ private enum CalcSyntax {
     ]
 }
 
-/// Actions menu for the card; only answers copy, so an error card is never passed one.
 @MainActor
 enum CalcActionsMenu {
     static func content(result: CalcResult, core: AppCore) -> PopoverMenuContent {
         var items = [
             PopoverMenuItem(
-                title: String(localized: "Copy Answer"), systemImage: "doc.on.doc", shortcut: "↵"
+                title: "Copy Answer", systemImage: "doc.on.doc", shortcut: "↵"
             ) {
                 core.calculatorCoordinator.copyCalculatorResult(result)
             }
@@ -207,7 +201,7 @@ enum CalcActionsMenu {
         if result.canChain {
             items.append(
                 PopoverMenuItem(
-                    title: String(localized: "Put Answer in Search Bar"), systemImage: "text.cursor",
+                    title: "Put Answer in Search Bar", systemImage: "text.cursor",
                     shortcut: "⌘↵"
                 ) {
                     core.calculatorCoordinator.putAnswerInSearchBar(result)
@@ -215,7 +209,7 @@ enum CalcActionsMenu {
         }
         items.append(
             PopoverMenuItem(
-                title: String(localized: "Copy Calculation"), systemImage: "doc.on.doc.fill",
+                title: "Copy Calculation", systemImage: "doc.on.doc.fill",
                 shortcut: "⇧⌘↵"
             ) {
                 core.calculatorCoordinator.copyCalculationWithExpression(result)

@@ -14,7 +14,6 @@ final class VolumeHUDController {
     }
 
     func show(_ audio: SystemActionFeedback.Audio) {
-        // The view observes `state`, so a repeat animates the bar rather than replaying.
         state.audio = audio
         if presenter.isShowing {
             presenter.extend()
@@ -26,6 +25,5 @@ final class VolumeHUDController {
         }
     }
 
-    /// Higher than the pill, the box being taller, so their edge distance reads equal.
     private static let bottomFraction: CGFloat = 0.12
 }

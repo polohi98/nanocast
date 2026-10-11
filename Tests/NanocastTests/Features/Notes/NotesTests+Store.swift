@@ -69,11 +69,11 @@ extension NotesSuite.NotesTests {
     @Test func creatingANoteSavesAnEditDuringCreation() async throws {
         let session = try NoteSession()
         let first = try await session.create()
-        let creation = Task.immediate { await session.store.create(source: "new note") }
+        let creation = Task.immediate { await session.store.create() }
         session.store.updateSource("last edit")
 
         #expect(await creation.value)
-        #expect(session.store.source == "new note")
+        #expect(session.store.source.isEmpty)
         #expect(try session.savedSource(for: first) == "last edit")
         #expect(try session.repository.list().count == 2)
     }
@@ -97,7 +97,7 @@ extension NotesSuite.NotesTests {
         let moved = session.files.root.appending(path: "Away")
         try FileManager.default.moveItem(at: file, to: moved)
         try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
-        let creation = Task.immediate { await session.store.create(source: "new note") }
+        let creation = Task.immediate { await session.store.create() }
         session.store.updateSource("last edit")
 
         #expect(await !creation.value)
@@ -107,8 +107,8 @@ extension NotesSuite.NotesTests {
         try FileManager.default.removeItem(at: file)
         try FileManager.default.moveItem(at: moved, to: file)
         #expect(await session.store.retrySave())
-        #expect(await session.store.create(source: "new note"))
-        #expect(session.store.source == "new note")
+        #expect(await session.store.create())
+        #expect(session.store.source.isEmpty)
         #expect(try session.savedSource(for: first) == "last edit")
         #expect(try session.repository.list().count == 2)
     }
@@ -487,7 +487,11 @@ private final class NoteSession {
     }
 
     func create(source: String = "") async throws -> NoteID {
-        try #require(await store.create(source: source))
+        try #require(await store.create())
+        if !source.isEmpty {
+            store.updateSource(source)
+            try #require(await store.flush())
+        }
         return try #require(store.activeID)
     }
 

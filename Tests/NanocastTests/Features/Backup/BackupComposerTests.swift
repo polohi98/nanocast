@@ -16,34 +16,6 @@ extension BackupSuite {
             scratch = try ScratchDirectory("backup-composition")
         }
 
-        @Test func anUnavailableQuicklinkLibraryCannotProduceAReplacement() throws {
-            try Data("broken".utf8).write(to: root.appending(path: "quicklinks.sqlite3"))
-            let store = QuicklinkStore(directory: root)
-            store.load()
-            try #require(!store.isAvailable)
-
-            var backup = SettingsBackup()
-            #expect(throws: QuicklinkError.storageUnavailable) {
-                try backup.gatherQuicklinks(from: store)
-            }
-            #expect(backup.quicklinks == nil)
-        }
-
-        @Test func anEmptyQuicklinkLibraryStillProducesAnEmptyReplacement() throws {
-            let store = QuicklinkStore(directory: root)
-            store.load()
-            var backup = SettingsBackup()
-            try backup.gatherQuicklinks(from: store)
-            let slice = try #require(backup.slice(for: .quicklinks))
-            let plan = BackupComposer.Plan(
-                categories: [.quicklinks], appVersion: "1",
-                files: [.quicklinks: .init(data: try slice.encoded(), count: slice.contentCount)])
-
-            let result = try BackupComposer.write(plan, into: bundle)
-            #expect(result.manifest.categories == [.quicklinks])
-            #expect(SettingsBackup.read(.quicklinks, from: bundle)?.quicklinks == [])
-        }
-
         @Test func markdownArchivesContainOnlyVisibleRegularFilesAndResolveLinkedDocuments() async throws {
             let folder = root.appending(path: "library")
             let nested = folder.appending(path: "Folder.md")
@@ -54,7 +26,7 @@ extension BackupSuite {
             try Data("lowercase".utf8).write(to: folder.appending(path: "Visible.md"))
             try Data("uppercase".utf8).write(to: folder.appending(path: "Upper.MD"))
             let library = NotesRepository(notesDirectory: folder)
-            let meeting = try library.create(title: "Meeting: Friday", source: "colon")
+            let report = try library.create(title: "Report: Friday", source: "colon")
             let path = try library.create(title: "Path\\Example", source: "backslash")
             let target = root.appending(path: "target.txt")
             try Data("linked".utf8).write(to: target)
@@ -62,8 +34,7 @@ extension BackupSuite {
                 at: folder.appending(path: "Linked.Md"), withDestinationURL: target)
             try manager.createSymbolicLink(at: folder.appending(path: "Alias.md"), withDestinationURL: nested)
             let plan = BackupComposer.Plan(
-                categories: [.notes, .snippets], appVersion: "1",
-                snippetsDirectory: folder, notesDirectory: folder)
+                categories: [.notes], appVersion: "1", notesDirectory: folder)
             _ = try BackupComposer.write(plan, into: bundle)
             let archive = root.appending(path: "backup.nanocast")
             try BackupArchive.seal(directory: bundle.root, into: archive)
@@ -71,27 +42,17 @@ extension BackupSuite {
             try BackupArchive.open(file: archive, into: opened.root)
 
             let manifest = try opened.readManifest()
-            let expected = ["Linked.Md", "Meeting: Friday.md", "Path\\Example.md", "Upper.MD", "Visible.md"]
-            for category in [BackupCategory.notes, .snippets] {
-                let files = try manager.contentsOfDirectory(atPath: opened.location(of: category).path)
-                #expect(files.sorted() == expected)
-                #expect(manifest.count(category) == expected.count)
-            }
+            let expected = ["Linked.Md", "Path\\Example.md", "Report: Friday.md", "Upper.MD", "Visible.md"]
+            let files = try manager.contentsOfDirectory(atPath: opened.notesDirectory.path)
+            #expect(files.sorted() == expected)
+            #expect(manifest.count(.notes) == expected.count)
             let notes = NotesRepository(notesDirectory: root.appending(path: "restored-notes"))
             let incoming = await BackupApplier.readNotes(opened)
             #expect(try notes.importNotes(incoming) == expected.count)
-            #expect(try notes.load(meeting.id) == meeting)
+            #expect(try notes.load(report.id) == report)
             #expect(try notes.load(path.id) == path)
             #expect(try notes.load(NoteID(rawValue: "Upper.md")).source == "uppercase")
             #expect(try notes.load(NoteID(rawValue: "Linked.md")).source == "linked")
-
-            let snippets = SnippetRepository(applicationSupportRoot: root)
-            let parsed = await BackupApplier.readSnippets(opened)
-            _ = try snippets.importSnippets(parsed)
-            #expect(
-                try snippets.load().records.map(\.snippet.text).sorted() == [
-                    "backslash", "colon", "linked", "lowercase", "uppercase"
-                ])
         }
 
         @Test func aLargeNoteReadYieldsTheMainActorBeforePublishing() async throws {
@@ -121,7 +82,7 @@ extension BackupSuite {
 
         @Test func anAbsentCustomFolderFailsExport() throws {
             let plan = BackupComposer.Plan(
-                categories: [.snippets], appVersion: "1", snippetsDirectory: root.appending(path: "missing"))
+                categories: [.notes], appVersion: "1", notesDirectory: root.appending(path: "missing"))
             #expect(throws: (any Error).self) { try BackupComposer.write(plan, into: bundle) }
         }
 
@@ -138,22 +99,20 @@ extension BackupSuite {
 
         @Test func unusedDefaultFoldersAndReadableEmptyLibrariesAreExportedAsEmpty() throws {
             let store = ClipboardStore(directory: root)
+            store.open()
             let notes = root.appending(path: "Notes")
-            let snippets = root.appending(path: "Snippets")
-            try FileManager.default.createDirectory(at: snippets, withIntermediateDirectories: true)
             let plan = BackupComposer.Plan(
-                categories: [.notes, .snippets, .clipboard], appVersion: "1",
-                clipboardDatabase: store.dbURL, snippetsDirectory: snippets, notesDirectory: notes,
+                categories: [.notes, .clipboard], appVersion: "1",
+                clipboardDatabase: store.dbURL, notesDirectory: notes,
                 defaultFolders: [.notes])
 
             let result = try BackupComposer.write(plan, into: bundle)
-            #expect(result.manifest.counts == ["notes": 0, "snippets": 0, "clipboard": 0])
+            #expect(result.manifest.counts == ["notes": 0, "clipboard": 0])
             #expect(!FileManager.default.fileExists(atPath: notes.path))
         }
 
         @Test(arguments: [[ClipboardItem.Kind.file], [.image], [.file, .image]])
-        func missingClipboardFilesAndImagesAreReportedAsUnavailableItems(_ kinds: [ClipboardItem.Kind]) throws
-        {
+        func missingClipboardFilesAndImagesAreReportedAsUnavailableItems(_ kinds: [ClipboardItem.Kind]) throws {
             let store = ClipboardStore(directory: root)
             let target = root.appending(path: "kept.txt")
             try Data("not exported".utf8).write(to: target)
@@ -179,6 +138,7 @@ extension BackupSuite {
 
         @Test func aRejectedImageRollsBackTheBatchAndReportsTheFailure() async throws {
             let store = ClipboardStore(directory: root)
+            store.open()
             var db: OpaquePointer?
             defer { sqlite3_close_v2(db) }
             try #require(sqlite3_open_v2(store.dbURL.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK)

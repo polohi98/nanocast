@@ -1,9 +1,7 @@
 import Foundation
 
-/// Stores → staged bundle: `plan` reads on the main actor, `write` does every byte of IO off it.
 @MainActor
 enum BackupComposer {
-    /// Everything the writer needs, in `Sendable` form, so the heavy half can leave the actor.
     struct Plan: Sendable {
         struct File: Sendable {
             var data: Data
@@ -14,7 +12,6 @@ enum BackupComposer {
         var appVersion: String
         var files: [BackupCategory: File] = [:]
         var clipboardDatabase: URL?
-        var snippetsDirectory: URL?
         var notesDirectory: URL?
         var defaultFolders: Set<BackupCategory> = []
         var learning: [BackupBundle.LearningPart: Data] = [:]
@@ -29,7 +26,7 @@ enum BackupComposer {
     enum ExportError: LocalizedError {
         case clipboardUnavailable
 
-        var errorDescription: String? { String(localized: "Couldn't read Clipboard History.") }
+        var errorDescription: String? { "Couldn't read Clipboard History." }
     }
 
     static func plan(_ categories: Set<BackupCategory>, from core: AppCore) throws -> Plan {
@@ -39,25 +36,23 @@ enum BackupComposer {
                 as? String ?? "unknown")
         let slices = SettingsBackup.sliceCategories.filter(categories.contains)
         if !slices.isEmpty {
-            let backup = try SettingsBackup.gather(
-                from: core, includingQuicklinks: categories.contains(.quicklinks))
+            let backup = SettingsBackup.gather(from: core)
             for category in slices {
                 guard let slice = backup.slice(for: category) else { continue }
                 let count = category == .configuration ? 1 : slice.contentCount
                 plan.files[category] = Plan.File(data: try slice.encoded(), count: count)
             }
         }
-        if categories.contains(.clipboard) { plan.clipboardDatabase = core.clipboardStore.dbURL }
-        if categories.contains(.snippets) {
-            plan.snippetsDirectory = core.snippetsStore.snippetsDirectory
-            if core.settings.snippetsFolder == nil { plan.defaultFolders.insert(.snippets) }
+        if categories.contains(.clipboard) {
+            core.clipboardStore.openIfAllowed()
+            let database = core.clipboardStore.dbURL
+            if FileManager.default.fileExists(atPath: database.path) { plan.clipboardDatabase = database }
         }
         if categories.contains(.notes) {
             plan.notesDirectory = core.notesStore.notesDirectory
             if core.settings.notesFolder == nil { plan.defaultFolders.insert(.notes) }
         }
         if categories.contains(.learning) {
-            // From memory, not the files: the ranking store persists asynchronously.
             let encoder = BackupBundle.encoder
             plan.learning[.ranking] = try encoder.encode(core.launcherRanking.visits)
             plan.learning[.emoji] = try encoder.encode(core.frequentEmoji.records)
@@ -83,11 +78,6 @@ enum BackupComposer {
             counts[BackupCategory.clipboard.rawValue] = outcome.written
             unavailableClips = outcome.missing
         }
-        if let directory = plan.snippetsDirectory {
-            counts[BackupCategory.snippets.rawValue] = try copyDocuments(
-                from: directory, to: bundle.snippetsDirectory,
-                allowMissing: plan.defaultFolders.contains(.snippets))
-        }
         if let directory = plan.notesDirectory {
             counts[BackupCategory.notes.rawValue] = try copyDocuments(
                 from: directory, to: bundle.notesDirectory,
@@ -103,8 +93,6 @@ enum BackupComposer {
         try bundle.writeManifest(manifest)
         return Result(manifest: manifest, unavailableClips: unavailableClips)
     }
-
-    // MARK: - Parts
 
     private nonisolated static func writeClipboard(
         from database: URL, into bundle: BackupBundle
@@ -144,7 +132,6 @@ enum BackupComposer {
                 FileManager.default.fileExists(atPath: path)
             else { return nil }
             let source = URL(fileURLWithPath: path)
-            // The stored blob's own name, so exporting twice names the same clip the same way.
             var name = source.lastPathComponent
             var destination = bundle.clipboardImagesDirectory.appendingPathComponent(name)
             if !BackupBundle.isSafeName(name)
@@ -158,7 +145,6 @@ enum BackupComposer {
             }
             imageName = name
         }
-        // A referenced file is exported as its path; a backup never carries bytes it never held.
         if item.kind == .file, item.filePath.map(FileManager.default.fileExists) != true {
             return nil
         }
@@ -174,7 +160,6 @@ enum BackupComposer {
             pinnedAt: item.pinnedAt)
     }
 
-    /// Markdown copied verbatim: both repositories read `.md` back, so a round trip loses nothing.
     private nonisolated static func copyDocuments(
         from source: URL, to destination: URL, allowMissing: Bool
     ) throws -> Int {

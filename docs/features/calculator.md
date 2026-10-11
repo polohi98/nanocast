@@ -3,7 +3,7 @@
 The local [CalculatorEngine](../../Packages/CalculatorEngine/Package.swift) package evaluates
 queries and formats answers. Its `Dates/`, `Currency/` and `Units/` directories own their lookup
 tables. The app owns `CalcMemo`, the rate store, region monitoring, history and the palette UI in
-`Nanocast/Features/Calculator/`. Widgets use the same clock formatting as the calculator.
+`Nanocast/Features/Calculator/`.
 
 ## Invariants
 
@@ -32,7 +32,7 @@ tables. The app owns `CalcMemo`, the rate store, region monitoring, history and 
 - **A workday is 8 hours, and nothing consults a calendar.** Weekends and public holidays would make
   the same query answer differently on two Macs, and the only supported source for them is EventKit,
   whose Full Calendar Access grant a calculator must never provoke mid-keystroke. `workdays` is
-  therefore an ordinary time unit, and `calendarEnabled` stays the Calendar feature's own consent.
+  therefore an ordinary time unit.
 - **`CurrencyData.generated.swift` is emitted by `node Scripts/gen-currencies.js`** and never hand-edited.
   Four currency tables are hand-maintained, all in `CalcCurrency`: `contested`, the nouns several
   currencies share (`dollars`, `pounds`); `isoNames`, the standard's own names where CLDR substitutes
@@ -873,8 +873,8 @@ Requests already running are shared by feed.
 The store uses a private `.ephemeral` session with `urlCache = nil`. Neither endpoint receives the
 query or amount.
 
-- `tinycast.dev/api/v1/currencies` returns fiat rates keyed by base and target. The base is worth 1.
-- `tinycast.dev/api/v1/currencies/crypto` gets the fixed list in `CurrencyFeed.cryptoCodes` and
+- `backend.raycast.com/api/v1/currencies` returns fiat rates keyed by base and target. The base is worth 1.
+- `backend.raycast.com/api/v1/currencies/crypto` gets the fixed list in `CurrencyFeed.cryptoCodes` and
   returns coin prices in the base currency. The decoder inverts them to units per base.
 
 A coin-to-coin conversion or a conversion between a coin and the crypto feed's base needs only

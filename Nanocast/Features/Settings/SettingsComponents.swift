@@ -1,8 +1,6 @@
 import AppKit
 import SwiftUI
 
-// The few pieces more than one Settings pane or editor needs; everything else stays feature-owned.
-
 struct SettingsTabIcon: View {
     let tab: SettingsTab
     var size = Theme.Size.settingsRowIcon
@@ -42,34 +40,10 @@ struct SettingsSymbolTile: View {
     }
 }
 
-struct SettingsInfoRow: View {
-    let title: String
-    let symbol: String
-    let tint: IconTint
-    let detail: String?
-
-    var body: some View {
-        LabeledContent {
-            if let detail {
-                Image(systemName: "info.circle")
-                    .foregroundStyle(.secondary)
-                    .help(detail)
-                    .accessibilityLabel(detail)
-            }
-        } label: {
-            Label {
-                Text(title)
-            } icon: {
-                SettingsSymbolTile(symbol: symbol, tint: tint)
-            }
-        }
-    }
-}
-
 struct SettingsFeatureToggleLabel: View {
     let anchor: SettingsAnchor
-    let title: LocalizedStringResource
-    let subtitle: LocalizedStringResource
+    let title: String
+    let subtitle: String
 
     var body: some View {
         HStack(spacing: Theme.Spacing.lg) {
@@ -91,7 +65,6 @@ struct SettingsRow<Icon: View, Trailing: View>: View {
     var subtitle: String?
     var subtitleLineLimit = 1
     var alignment: VerticalAlignment = .center
-    /// Set when a search result points at this row, so its title can carry the pulse.
     var anchor: SettingsAnchor?
     @ViewBuilder var icon: Icon
     @ViewBuilder var trailing: Trailing
@@ -102,7 +75,7 @@ struct SettingsRow<Icon: View, Trailing: View>: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Group {
                     if let anchor {
-                        SettingsRowTitle(anchor, verbatim: title)
+                        SettingsRowTitle(anchor, title)
                     } else {
                         Text(title)
                     }
@@ -143,12 +116,12 @@ extension SettingsRow where Icon == EmptyView {
 
     /// A fixed row a search result lands on, so its title is always Nanocast's own text.
     init(
-        title: LocalizedStringResource, subtitle: String? = nil, subtitleLineLimit: Int = 1,
+        title: String, subtitle: String? = nil, subtitleLineLimit: Int = 1,
         alignment: VerticalAlignment = .center, anchor: SettingsAnchor,
         @ViewBuilder trailing: () -> Trailing
     ) {
         self.init(
-            title: title.resolved(), subtitle: subtitle,
+            title: title, subtitle: subtitle,
             subtitleLineLimit: subtitleLineLimit, alignment: alignment, anchor: anchor,
             icon: { EmptyView() }, trailing: trailing)
     }
@@ -218,7 +191,6 @@ extension View {
             }
     }
 
-    /// Dims as well as disables; `.disabled` alone leaves the title at full strength.
     func settingsEnabled(_ isEnabled: Bool) -> some View {
         disabled(!isEnabled).opacity(isEnabled ? 1 : 0.45)
     }
@@ -227,19 +199,14 @@ extension View {
         modifier(SettingsEditorTextField())
     }
 
-    func settingsEditorTextArea(height: CGFloat) -> some View {
-        modifier(SettingsEditorTextArea(height: height))
-    }
-
-    /// `controlsOnGlass: false` draws the glass behind, so a control keeps its accent colour.
     func settingsEditorPanelSurface(controlsOnGlass: Bool = true) -> some View {
         modifier(SettingsEditorPanelSurface(controlsOnGlass: controlsOnGlass))
     }
 }
 
 struct SettingsEditorHeader: View {
-    let title: LocalizedStringResource
-    var subtitle: LocalizedStringResource?
+    let title: String
+    var subtitle: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -255,52 +222,12 @@ struct SettingsEditorHeader: View {
     }
 }
 
-struct SettingsEditorField<Content: View>: View {
-    let title: LocalizedStringResource
-    var labelFont: Font?
-    @ViewBuilder var content: Content
-
-    init(
-        _ title: LocalizedStringResource, labelFont: Font? = nil,
-        @ViewBuilder content: () -> Content
-    ) {
-        self.title = title
-        self.labelFont = labelFont
-        self.content = content()
-    }
-
-    var body: some View {
-        LabeledContent {
-            content
-                .labelsHidden()
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-        } label: {
-            Text(title).font(labelFont)
-        }
-    }
-}
-
 private struct SettingsEditorTextField: ViewModifier {
     func body(content: Content) -> some View {
         content
             .textFieldStyle(.plain)
             .padding(.horizontal, Theme.Spacing.lg)
             .frame(height: Theme.Size.dialogButtonHeight)
-            .background(
-                RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
-                    .fill(Theme.Colors.controlSurface))
-    }
-}
-
-private struct SettingsEditorTextArea: ViewModifier {
-    let height: CGFloat
-
-    func body(content: Content) -> some View {
-        content
-            .scrollContentBackground(.hidden)
-            .padding(Theme.Spacing.sm)
-            .frame(height: height)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
                     .fill(Theme.Colors.controlSurface))
@@ -329,8 +256,8 @@ private struct SettingsEditorPanelSurface: ViewModifier {
 
 struct FeatureSwitchSection: View {
     let anchor: SettingsAnchor
-    let enableTitle: LocalizedStringResource
-    var enableSubtitle: LocalizedStringResource?
+    let enableTitle: String
+    var enableSubtitle: String?
     @Binding var isEnabled: Bool
     @Binding var showsInLauncher: Bool
     var launcherTitle: SettingsRowTitle?
@@ -366,9 +293,8 @@ struct FeatureSwitchSection: View {
     }
 }
 
-/// The filter row above a long list, shaped like a search field rather than a form text field.
 struct SettingsFilterField: View {
-    let prompt: LocalizedStringResource
+    let prompt: String
     @Binding var query: String
     /// The plain field has no bezel: without this only the glyphs are a target.
     @FocusState private var focused: Bool

@@ -20,7 +20,7 @@ struct VolumeHUDView: View {
                 )
                 .foregroundStyle(muted ? Theme.Colors.destructive : Color.primary)
                 .accessibilityHidden(true)
-                Text(muted ? String(localized: "Microphone Muted") : String(localized: "Microphone Unmuted"))
+                Text(muted ? "Microphone Muted" : "Microphone Unmuted")
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
@@ -50,8 +50,7 @@ struct VolumeHUDView: View {
                 }
             }
             .frame(height: metrics.size.volumeTrackHeight)
-            // Muted prints the word: the bar is empty, and a number would contradict it.
-            Text(muted ? String(localized: "Muted") : VolumeLevel.percentage(level, locale: .current))
+            Text(muted ? "Muted" : VolumeLevel.percentage(level, locale: .current))
                 .monospacedDigit()
                 .frame(width: metrics.size.volumeReadout, alignment: .trailing)
         }

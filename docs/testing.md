@@ -1,8 +1,8 @@
 # Testing and verification
 
-The shared Xcode scheme and the root Swift package each run the app and both local packages’
+The shared Xcode scheme and the root Swift package each run the app's and the local package's
 Swift Testing suites together. The [end-to-end UI tests](#end-to-end-ui-tests) run separately
-because they take focus on the desktop.
+because they take focus on the desktop. The manual sweep at the bottom of this file covers the rest.
 
 ## Definition of done
 
@@ -16,17 +16,18 @@ the same commit. Choose manual checks from the sweep below based on the behavior
 | Tooling only                             | Exercise the changed tool and its failure paths. Check the app too if its inputs changed. |
 
 For app work, use focused tests during iteration when they help. Run the full suite once when the
-edits settle. The test action builds the Debug app. Lint includes purity, test structure, settings
-search and translations.
+edits settle. The test action builds the Debug app. Lint includes purity, test structure and
+settings search.
 
-Reuse passing results across follow-ups, commits and PRs when the files and environment each check
-used are unchanged. Include uncommitted files, generated resources, fixtures, dependencies and build
+Reuse passing results across follow-ups and commits when the files and environment each check used
+are unchanged. Include uncommitted files, generated resources, fixtures, dependencies and build
 settings in that comparison. If unsure, rerun the affected check. Report what ran and what was reused.
+
+There is no CI: every check is on you, run locally.
 
 ## The test suite
 
-The `Nanocast` Xcode scheme runs `NanocastTests`, `CalculatorEngineTests` and
-`SyntaxHighlightingTests` with one worker.
+The `Nanocast` Xcode scheme runs `NanocastTests` and `CalculatorEngineTests` with one worker.
 
 ```sh
 xcodebuild test -project Nanocast.xcodeproj -scheme Nanocast -destination "platform=macOS,arch=$(uname -m)" \
@@ -36,7 +37,7 @@ xcodebuild test -project Nanocast.xcodeproj -scheme Nanocast -destination "platf
 For a focused run, append `-only-testing:NanocastTests/PaletteSuite` or
 `-only-testing:CalculatorEngineTests/ArithmeticTests`.
 
-VS Code’s **Run All Tests** uses Swift Testing’s default parallelism. To run the same suites
+VS Code's **Run All Tests** uses Swift Testing's default parallelism. To run the same suites
 from the repository root, use
 
 ```sh
@@ -44,38 +45,34 @@ swift test
 ```
 
 After a successful focused `xcodebuild test` or `build-for-testing`, use the Xcode command above with
-`test-without-building` in place of `test` and omit `-only-testing`. This requires unchanged app and test
-inputs, scheme, destination, toolchain, flags and DerivedData. After any build input changes, use
+`test-without-building` in place of `test` and omit `-only-testing`. This requires unchanged app and
+test inputs, scheme, destination, toolchain, flags and DerivedData. After any build input changes, use
 `test` so Xcode updates the products. A focused pass alone never covers the full suite.
 
 Run one heavy command at a time. Retry a failed test in isolation with `test-without-building` on
 the same products and report both outcomes.
 
 `-quiet` leaves the build's errors and each failed check with its values. Xcode's test navigator
-and [VS Code’s Testing view](development.md#tests-in-the-editor) can run a single test.
-
-The Test action runs the host in English so assertions on localized text use the same language
-on every Mac. The Run action uses the system language.
+and [VS Code's Testing view](development.md#tests-in-the-editor) can run a single test.
 
 In Xcode, `Nanocast Dev.app` hosts `NanocastTests`. The SwiftPM runner used by VS Code loads the
 same tests without launching the app. Both use `@testable import Nanocast`. Use `Bundle.nanocast`
-for app resources and `Fixture.url` for files in the test bundle.
-The hosted test target includes the clipboard extractor and the dictation tensor, tokenizer and mel
-sources from the helper folders. SwiftPM tests import the helper targets directly. The signed app
-keeps Vision and Core ML in helper processes. File Search uses PDFKit for its own previews.
+for app resources and `Fixture.url` for files in the test bundle. The hosted test target includes
+the clipboard extractor from the helper folder. SwiftPM tests import the helper targets directly.
+The signed app keeps Vision in the helper process.
 When hosting `NanocastTests`, `NanocastLaunch` sees the test session and runs a
 bare `NSApplication`, so no hotkey, menu-bar item, monitor or preference load runs underneath a suite.
 
 The shared `Nanocast` scheme uses one test runner for `NanocastTests`. Keep each test's scratch
 state [isolated](#isolation) so tests can also run safely in parallel. Use `.serialized` only when
-tests in a suite share an exclusive resource, such as the fixed callback port in `CallbackListenerTests`.
-Add a one-line comment naming that resource.
+tests in a suite share an exclusive resource, such as `IconCache`'s process-wide caches. Add a
+one-line comment naming that resource.
 
 Suites test the **shipped sources**, never a copy. The pure layer's boundary is held by
-`./Scripts/lint.sh`, which fails when a `Model/` file imports AppKit, SwiftUI or Cocoa, and by the
-injected environment: a `Model/` type handed its clock, filesystem and rates is one a suite can test
-deterministically. A `Model/` type a suite cannot build without the running app is the signal that an
-effect leaked into a decision.
+`./Scripts/lint.sh`, which fails when a `Model/` file or a package source imports AppKit, SwiftUI or
+Cocoa, and by the injected environment: a `Model/` type handed its clock, filesystem and rates is one
+a suite can test deterministically. A `Model/` type a suite cannot build without the running app is
+the signal that an effect leaked into a decision.
 
 ### End-to-end UI tests
 
@@ -85,7 +82,7 @@ Use an unlocked macOS session. Xcode may request permission to automate the desk
 - In Terminal, start each SwiftPM filter with `NanocastEndToEndTests`, as in the example below.
 - In Xcode, choose the **NanocastEndToEnd** scheme and press ⌘U.
 
-The default SwiftPM run and VS Code’s **Run All Tests** mark UI tests as skipped. Selecting
+The default SwiftPM run and VS Code's **Run All Tests** mark UI tests as skipped. Selecting
 the UI target on its own runs each selected case through Xcode and checks that its result bundle
 contains the requested test and layout.
 Use the scheme directly for the whole suite so Xcode can build and launch the runner once.
@@ -97,17 +94,18 @@ xcodebuild test -project Nanocast.xcodeproj -scheme NanocastEndToEnd -destinatio
     -derivedDataPath build/DerivedData -parallel-testing-enabled NO -quiet
 ```
 
-The `EndToEnd` configuration builds the same app target with Debug behavior, a dedicated
-`com.abueammar.tinycast.dev.e2e` identifier, and no iCloud entitlement. Swift Testing drives
-the app through XCUIAutomation. Each case gets a temporary home with a fresh exchange rate
-cache. Relaunches within a case reuse that home. The runner terminates the test app and restores
-the previous app after each case.
+Xcode 27.0 (27A266a) aliases `Testing` to `_Testing_Unavailable` in UI test bundles, so the
+`NanocastEndToEnd` scheme does not build with it. Use a later Xcode 27 release for these tests.
+
+The `EndToEnd` configuration builds the same app target with Debug behavior and a dedicated
+`com.nanocast.app.dev.e2e` identifier. Swift Testing drives the app through XCUIAutomation. Each
+case gets a temporary home with a fresh exchange rate cache. Relaunches within a case reuse that
+home. The runner terminates the test app and restores the previous app after each case.
 
 Onboarding starts at Welcome. Shared palette flows run in **both compact and expanded mode**.
 The compact shortcut test runs only in compact mode. The tests cover keyboard focus, mouse clicks,
-menus, argument entry, widgets, deep links and Pop to Root Search. Relaunch checks cover onboarding,
-favorites, search visibility, calculation history, deep-link consent, emoji pins, Notes, quicklinks
-and snippets.
+menus, argument entry and Pop to Root Search. Relaunch checks cover onboarding, favorites, search
+visibility, calculation history, emoji pins and Notes.
 
 - macOS can retain preferences across temporary homes. The runner clears the dedicated E2E
   defaults domain before and after each case while the app is stopped. Its shared-preference
@@ -115,23 +113,20 @@ and snippets.
   testing that it survives `relaunch()`.
 - The Settings tests check the child process lifetime and change Emoji through the temporary
   home's `settings.json`. Verify the controls inside the Settings window in the manual sweep.
-- Quicklinks and outside links use `nanocast-dev-e2e://`. The custom command prints its arguments
-  and appends them to a file in the temporary home. The extension argument test uses a manifest
-  alone. The [packed Hello test](#packed-hello-extension) drives a running extension.
-- Snippets expand into a test note. The emoji test checks the selected tone without pasting.
-  Notes cancels Move to Trash. The store tests cover actual removal with an injected Trash folder.
-- Tab opens Quick AI with an empty query. A second Tab carries the unsent draft back to search
-  with Clipboard disabled. Define Word uses the Mac’s enabled dictionaries.
+- The custom command prints its arguments and appends them to a file in the temporary home.
+- The emoji test checks the selected tone without pasting. Notes cancels Move to Trash. The store
+  tests cover actual removal with an injected Trash folder.
+- Define Word uses the Mac's enabled dictionaries.
 
 Command-Escape needs Accessibility access for **Nanocast Dev E2E**. On a Mac already set up
 for that check, prefix the Xcode command with `TEST_RUNNER_NANOCAST_TEST_COMMAND_ESCAPE=1`
 or the SwiftPM command with `NANOCAST_TEST_COMMAND_ESCAPE=1` and select the command-Escape test.
 Keep the [physical keyboard check](#manual-regression-sweep) for the system-reserved chord.
 
-The Clipboard History test starts with two rows in the test app’s own database. Live capture is
+The Clipboard History test starts with two rows in the test app's own database. Live capture is
 opt-in and requires an empty Mac clipboard. Prefix the Xcode command with
 `TEST_RUNNER_NANOCAST_TEST_CLIPBOARD=1` or the SwiftPM command with `NANOCAST_TEST_CLIPBOARD=1`.
-This case puts a unique sample on the Mac’s clipboard. Other clipboard managers can record it.
+This case puts a unique sample on the Mac's clipboard. Other clipboard managers can record it.
 The runner removes its sample after the check and leaves any newer copy alone.
 
 Add suites in `Tests/NanocastEndToEndTests/<Feature>/` as nested types in `extension DesktopTests`.
@@ -140,17 +135,6 @@ The parent suite serializes keyboard use and gates desktop access. Follow
 `@Test(arguments: Launch.palettes)` with `EndToEnd.run`. Wait for the relevant control or
 value before the next action. The delayed reset test waits through the shortest real timeout
 because reopening sooner cancels the reset.
-
-### Packed Hello extension
-
-The integration cases in `ExtensionSessionTests`, `ExtensionHostCallTests` and
-`ExtensionSignatureTests` need a packed `hello.tcext`. The UI case in
-`ExtensionNavigationTests` uses the same bundle. Use Hello 1.11.0 or later for the current
-manifest and the bundled SVG in `ExtensionBundleImageTests`. In `nanocast-extensions`, run
-`swift run nanocast build hello` and `swift run nanocast pack hello` to create
-`extensions/hello/.build/hello.tcext`. Pass the absolute
-path as `NANOCAST_TEST_HELLO_BUNDLE` to SwiftPM or `TEST_RUNNER_NANOCAST_TEST_HELLO_BUNDLE`
-to `xcodebuild`. These cases skip when the variable is absent.
 
 ### Writing a suite
 
@@ -184,7 +168,8 @@ struct ArithmeticTests {
   The navigator shows **Clipboard → Search**. A feature with one suite can use its own name directly.
   Keep the type and file names aligned. Split a long suite into `<Suite>+<Topic>.swift` files.
 - **Shared inputs** — Put helpers in `Support/` and bundled files in `Fixtures/`.
-  Use `Fixture.url("MCP/mcp-stub.js")` to locate a bundled file.
+  Use `Fixture.url("Platform/process-link-peer.js")` to locate a bundled file. Xcode and SwiftPM
+  discover new test files automatically.
 - **Shape** — Put `@Test` functions in a struct. Use `@MainActor` when the subject requires it.
   Per-test setup goes in `init`. Use a `final class` with a `deinit` for cleanup or hold a
   helper from `Support/` that cleans up after itself.
@@ -220,7 +205,7 @@ A suite is written for Swift Testing, never as a script of checks that a `main()
   semaphore, a `RunLoop` spin or a sleep.
 - **`Issue.record`** only where no expression can state the check.
 
-SwiftLint applies the same custom rules in `.swiftlint.yml` to app and package suites.
+SwiftLint applies the same custom rules in `.swiftlint.yml` to app and package suites:
 
 - stopping the host outside an exit test: `exit`, `fatalError`, `precondition`, `assert` and their
   `…Failure` forms;
@@ -237,9 +222,9 @@ with the reason in the message.
 
 ### Isolation
 
-Under the default Xcode scheme, `Bundle.main` in `NanocastTests` is `Nanocast Dev.app`, with access to the dev channel's
-real state. Under SwiftPM the runner supplies `Bundle.main`. Both have access to your login session.
-Keep test state separate from the apps you use.
+Under the default Xcode scheme, `Bundle.main` in `NanocastTests` is `Nanocast Dev.app`, with access to
+the dev channel's real state. Under SwiftPM the runner supplies `Bundle.main`. Both have access to your
+login session. Keep test state separate from the apps you use:
 
 - **Preferences:** a `UserDefaults(suiteName:)` unique to the test, removed afterwards: a
   `ScratchDefaults` from `Support/`, held for as long as the test uses it. Never `UserDefaults.standard`.
@@ -247,16 +232,15 @@ Keep test state separate from the apps you use.
   `ScratchDirectory` from `Support/`, held for as long as the test uses it. Never the real `AppPaths`
   or Application Support.
 - **Process environment:** never `setenv`. Suites can share a process, so a variable a test
-  needs travels in what it launches, as `MCPStdioTests` passes its stub's mode. The host inherits
+  needs travels in what it launches. The host inherits
   `xcodebuild`'s environment, not your shell's, so it has no shell `PATH`: a `NodeScript` from
   `Support/` installs a Node stub with the shell's `node` linked beside it.
 - **Peers:** a suite never relaunches the host to play the other side of a pipe. A stub script in
-  `Fixtures/` stands in, as `DictationWorkerTests`' worker and `AIProviderTests`' Codex app-server do.
+  `Fixtures/` stands in, as `PipeFramingTests`' `process-link-peer.js` does.
 - **Keyboard focus.** Keep unit-test windows hidden. Send synthetic events directly to a private
   responder or test the routing decision. An offscreen key window can still intercept typing.
 - Use `NSPasteboard.withUniqueName()` for **pasteboard** tests. Only the opt-in
-  [Clipboard History UI test](#end-to-end-ui-tests) drives the Mac’s clipboard.
-- **Keychain:** a scope unique to the run, removed on completion.
+  [Clipboard History UI test](#end-to-end-ui-tests) drives the Mac's clipboard.
 
 `NotesEditorTests` exercises native editing with `writeSelection(to:types:)` and
 `readSelection(from:)` on `NSPasteboard.withUniqueName()`. Native Copy and Cut write to the general
@@ -284,22 +268,6 @@ Test folders mirror the source. For a change under `Features/Clipboard/`, start 
 
 A launcher ranking complaint becomes a new case in `denseIndex` in `FuzzTests`.
 
-### Stub servers
-
-`MCPStdioTests` copies `Fixtures/MCP/mcp-stub.js` into a scratch directory, links the `node` the
-login shell finds beside it (the locator puts a server's own folder first on its `PATH`), and launches
-it by absolute path with its mode in the connection's environment. One test names it bare and hands
-the connection a search `PATH` of that folder, so a name like `npx` is still proven to be looked up. The stub reads fd 0 synchronously and writes replies with `fs.writeSync`, so a reply reaches the pipe before
-an exit mode finishes.
-
-Completion checks use bounded state waits; exclusion windows and intentional timeout cases keep their
-observation delays.
-
-`MCPOAuthTests` runs `Fixtures/MCP/mcp-oauth-stub.js` with `node`, one stub per test on a loopback
-port the stub picks and announces, so those tests run in parallel. `CallbackListenerTests` shares
-the callback on `127.0.0.1:4962` with extension authorization. Each test releases the port
-before the next runs. Each stub removes its own Keychain scope when it stops.
-
 ### Purity checks
 
 The `model_purity` rule in `.swiftlint.yml` rejects AppKit, SwiftUI and Cocoa imports in package
@@ -314,7 +282,7 @@ when touching a pure file:
 - `Uninstall/Model/`'s deciding half still receives directory **names** and a `PathFacts`, never URLs
 - `HotKeys/Model/DoubleTap*` still take the clock as a parameter
 - Window Management models still touch no `NSScreen` and make no AX calls, including rooms and layouts
-- `Quicklinks/Model/` is still handed the home directory rather than reading it
+- `Launcher/Model/LinkDestination.swift` is still handed the home directory rather than reading it
 - `Sources/FileIndexing/Model/` is still handed the home directory rather than reading it
 
 ## Build and size checks
@@ -325,7 +293,7 @@ a distinct configuration, such as unsigned Debug or Release for a size compariso
 
 ```sh
 xcodebuild build -project Nanocast.xcodeproj -scheme Nanocast -configuration Debug \
-  -derivedDataPath build/strings CODE_SIGNING_ALLOWED=NO
+  -derivedDataPath build/unsigned CODE_SIGNING_ALLOWED=NO
 xcodebuild build -project Nanocast.xcodeproj -scheme Nanocast -configuration Release \
   CODE_SIGNING_ALLOWED=NO
 find ~/Library/Developer/Xcode/DerivedData -name "Nanocast*.app" -maxdepth 6 -print -quit
@@ -343,9 +311,10 @@ find ~/Library/Developer/Xcode/DerivedData -name "Nanocast*.app" -maxdepth 6 -pr
 ./Scripts/lint.sh
 ```
 
+`lint.sh` runs SwiftLint with `--strict`, so every violation blocks, and then `./Scripts/format.sh --check`. The rule decisions and the formatter configuration are in [development.md](development.md#linting). No tool checks the comment policy in [standards.md](standards.md#comments).
+
 SwiftLint checks [model and package imports](#purity-checks) and flags tests that touch shared
-state, block or stop the host ([What a suite never does](#what-a-suite-never-does)). Errors block
-the check. Warnings are advisory. Run [the formatter](development.md#formatting) separately.
+state, block or stop the host ([What a suite never does](#what-a-suite-never-does)).
 Where a rule is wrong, switch it off for that line and say why:
 `// swiftlint:disable:next <rule> - <reason>`. A disable left open for the rest of a file is an error.
 
@@ -353,8 +322,6 @@ The script then runs `Scripts/check-settings-search.js`, one check SwiftLint can
 `SettingsAnchor` must be claimed by a section, and every row in `SettingsSearchCatalog` must be
 marked by a `SettingsRowTitle`. Either gap compiles and reads fine, and fails only at runtime as a
 search result that navigates and then sits there.
-
-`Scripts/check-localizations.js` checks the app, privacy prompt and calculator catalogs for missing translations.
 
 ## Performance measurement
 
@@ -373,47 +340,50 @@ instrument then shows an interval that never closes.
 Measure before optimising, and measure the same way twice. For cold launch: quit fully, relaunch, time
 it three times, take the median.
 
-Aim for about 100 MB of RAM or less with Extensions off. With Extensions on, usage varies by
-workload. For 30–40 installed extensions, the rough target is under 350 MB total. Keep memory as
-low as possible after the palette closes, ideally back at baseline.
-
 ### Recorded baselines
 
-Measured at the end of the 2026 refactor, on `main`. Useful as orders of magnitude, not as contracts.
+Measured at the end of the 2026 refactor, on `main`; the binary, launch, summon, footprint and search
+rows in the December 2026 perf pass. Useful as orders of magnitude, not as contracts.
 
 |                                           | Value                                                                                                                                                                |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Release binary                            | 3,655,736 B (from 3,471,592 B at the start of the refactor)                                                                                                          |
-| Resident memory                           | 40–80 MB in normal use                                                                                                                                               |
+| Release binary                            | 9,239,424 B at `-Osize` (10,420,456 B at `-O` on the same commit)                                                                                                    |
+| Launch, user launch                       | `AppCore.start` begins at 114 ms, first palette show 58 ms, first app scan done at 258 ms (median of 5)                                                              |
+| Palette summon, warm                      | ~9 ms in `PaletteWindowController.show`                                                                                                                              |
+| Footprint after launch                    | 32 MB at 6 s                                                                                                                                                         |
+| Emoji search, typing                      | 0.48 ms p50 per keystroke                                                                                                                                            |
+| Menu search, 2,000 items                  | 4.0 ms p50 per keystroke                                                                                                                                             |
+| Resident memory                           | 40–80 MB in normal use; the hard ceiling is 100 MB                                                                                                                   |
 | `SettingsPaneScanner` warm scan           | 0.014 ms (16.5 ms cold), 52 panes                                                                                                                                    |
 | Largest view / owner                      | `RootPaletteView` 662 lines, `AppCore` 284 lines                                                                                                                     |
 | Comment density                           | 1,653 of 27,289 source lines (6.1%)                                                                                                                                  |
-| The old harness suite                     | ~15 s wall clock, 11-way parallel (~98 s serial, ~140 s before either)                                                                                               |
-| `SnippetKeywordPolicy` match              | 7 µs/keystroke at 50 keywords, 59 µs at 1,000; the `lowercased()` is 0.09 µs of it                                                                                   |
-| `ClipboardStore.pinnedItems`              | 27–127 µs per uncached search, 1,000-row window; no cache earns its invalidation yet                                                                                 |
+| The old harness suite                     | ~15 s wall clock, 11-way parallel (~98 s serial, ~140 s before either)                                                                                    |
+| `ClipboardStore.pinnedItems`              | 27–127 µs per uncached search, 1,000-row window; no cache earns its invalidation yet                                                                      |
 | Rendered Notes editor, 100,000 characters | 30 ms install and full restyle; 7.5, 5.9 and 3.3 ms per character typed at the end, middle and start (5.2, 3.1 and 0.6 ms with rendering off); 0.6 ms per caret move |
-| `count items of trash`                    | 5,000 ms against a cold Finder on an _empty_ Trash, 110 ms warm: why AppleScript is detached                                                                         |
+| `count items of trash`                    | 5,000 ms against a cold Finder on an _empty_ Trash, 110 ms warm — why AppleScript is detached                                                                        |
 
-Launch time, allocation counts and RSS have never been captured as numbers. The signposts are in place,
-so any of them can be taken from `main` whenever a change makes it worth knowing.
+Launch and summon rows come from a Release build under the Dev bundle ID
+(`NANOCAST_BUNDLE_IDENTIFIER=com.nanocast.app.dev CODE_SIGN_IDENTITY=-`) and the signposts: run its
+binary directly for a user launch, then `open` the running app to summon the palette again.
+Allocation counts have never been captured.
 
 ## Manual regression sweep
 
 Run the core sweep for any change that touches the palette. Run the scoped section for each
 feature you touched. Budget about five minutes plus three per section.
 
-Run against the **Debug channel** (`Nanocast Dev.app`, `com.abueammar.tinycast.dev`). It has its own
-prefs, caches, TCC grants and login item, so this cannot disturb an installed copy.
+Run against the **Debug channel** (`Nanocast Dev.app`, `com.nanocast.app.dev`). It has its own prefs,
+caches, TCC grants and login item, so this cannot disturb an installed copy.
 
 ### Core
 
 - Palette hotkey opens the launcher; pressing it again closes it; Escape clears a non-empty query,
   then hides on a second press; clicking away closes it
-- Search a mode command (Clipboard History, Search Emoji, Search Quicklinks, Search Files, Quick AI)
+- Search a mode command (Clipboard History, Search Emoji, Search Files, Search Custom Commands)
   and run it: Escape returns to the launcher **with the query still typed and the row still
   selected**, and the next press clears it. On the same screen opened from its own global hotkey,
   Escape with an empty query hides the palette
-- ⌘esc from any depth lands on an empty root search with the window still open; **must be checked
+- ⌘esc from any depth lands on an empty root search with the window still open — **must be checked
   on a real keyboard**: macOS claims the chord, so `CommandEscapeTap` is the only thing that
   delivers it and it needs Accessibility granted to the running build. With the palette closed, ⌘esc
   still does whatever macOS does with it. Open a menu or dialog over the palette and verify ⌘esc
@@ -422,8 +392,9 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - General ▸ Escape Key Behavior set to `Close window and pop to root`: Escape on sub-screens closes
   the window, and reopening lands on the root search whatever Pop to Root Search says
 - Reopening focuses the search field with an empty query, in the same position and at the same size
-- Type in Search, Tab into a quicklink or command argument, then return to Search. The query stays
-  level throughout. Open Snippets and Quicklinks and check the first typed letter against each prompt
+- Type in Search, Tab into a custom command argument, then return to Search. The query stays
+  level throughout. Open Custom Commands and Calculator History and check the first typed letter
+  against each prompt
 - Move the pointer slowly from search, arguments, menu search and form fields into the surrounding
   space. The I-beam should return to an arrow at each edge. Check the hidden search area on forms.
 - Compact mode: typing expands it, and the search bar does **not** shift vertically during the swap
@@ -452,30 +423,27 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - The expanded header leaves even room above the query and below it, before the first section
 - With a CJK IME: the placeholder clears as soon as composition starts and the composing text never
   overlaps it; cancelling composition brings the placeholder back, and the list filters only once the
-  candidate is committed; check on a second summon too, where first responder never moved
+  candidate is committed — check on a second summon too, where first responder never moved
 - Typing filters instantly; ↑/↓ move the highlight and scroll it into view without yanking the list
 - ⌃N/⌃P move the highlight as ↓/↑ do; ⌃F/⌃B step compact shortcuts or the emoji grid's selection, and the caret elsewhere
 - In the emoji grid, ⇧←, ⌥←, ⌘← and ⌘⇧← edit the query while the selection stays put; with one
   result or none, bare ←/→ move the caret
-- The highlight always sits on the row the footer pill describes
+- The highlight always sits on the row ↵ acts on
 - With a calculation typed, the calculator card is first and is selected first
 - ⌘↵ on a number, unit or money card puts the answer in the search bar with the caret after it, so
-  ` * 2` typed straight away extends it (from ⌘K too); a date or time card offers neither
+  ` * 2` typed straight away extends it — from ⌘K too; a date or time card offers neither
 - With macOS set to a decimal-comma region (Italian), `2,3 + 1,5` answers `3,8`, `max(2,5; 3)`
   answers `3`, and ↵ pastes `3,8`; General ▸ Calculator ▸ Number format `English` restores `2.3 + 1.5`
   and re-renders past Calculator History in the chosen format
-- Section headers appear in order: Favorites, Applications, System Settings, Quicklinks, Snippets,
-  System Actions, Window Management, Custom Commands, Commands
+- Section headers appear in order: Favorites, Applications, System Settings, System Actions,
+  Window Layouts, Rooms, Window Management, Custom Commands, Commands
 - With a non-ASCII input source active, ⌘K opens Actions; ↑/↓ move it, ↵ activates, Escape closes it
 - In either ⌘K Actions panel, typing filters immediately in the bottom search band without changing
   the palette query; sections survive filtering, **No Results** is centred, and no dissolve covers the
   last row. The native caret blinks; mouse drag and ⌘A select text; ←/→ move through it; ↑/↓ still
   move the menu highlight. Escape clears a non-empty query, then closes the menu on the next press
-- The bottom-left app menu also searches from its bottom band; every header menu (including Emoji
-  categories, File Search filters) searches from its top band
-- The app menu opens at the ⌘K Actions menu's height with Check for Updates and Changelog, a
-  separator, About, Support, then Settings partially visible; Settings and, after a separator, Quit
-  scroll fully into view with the pointer or arrow keys. Filtering to fewer rows shrinks the menu
+- Every header menu — including Emoji categories and File Search filters — searches from its top
+  band. Filtering to fewer rows shrinks the menu
 - A long menu opens with unchanged row insets; while scrolling, rows can reach the panel edges
 - A click in the palette but outside its menu closes only the menu; a click outside the palette
   closes both, regardless of the menu query; the next summon accepts typing immediately
@@ -494,14 +462,11 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - The type filter searches from its top band, retains its active checkmark when matched, and shows
   centred **No Results** without changing the clipboard query; its native field supports selection
 - ⌘. pins and the highlight follows the row into Pinned; ⌘⌫ deletes; ⌘↵ copies without pasting
-- With enough pins to fill the list, opening it (the first show after launch too) highlights the
+- With enough pins to fill the list, opening it — the first show after launch too — highlights the
   newest clip, centred with pins above; clearing a query or the filter lands there again
 - ⌃X deletes the selected entry and ⌃⇧X clears the history, from the list and from an open ⌘K menu
 - ⌃⇧X asks first, through Nanocast's own dialog; Cancel and Esc both leave every entry in place
 - ↵ pastes into the previous app; ⌥↵ pastes without closing the palette
-- Focus a Nanocast note over a browser text field. Check Paste, Paste as Plain Text, ⌥↵ and
-  Paste Sequentially insert only in the note. Leave the note open, focus the browser field
-  and check that Paste inserts only there. Repeat with Copy as the default and ⌘↵ for Paste.
 - ⌃⌘↵ pastes as plain text: a text entry as typed, a file entry as its path rather than the file
 - Default action ▸ Paste as Plain Text: ↵ pastes plain, ⌃⌘↵ pastes, ⌘↵ still copies; an image
   entry's ↵ still pastes the image and its ⌘K menu has no plain row
@@ -509,7 +474,7 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   the same Copy Text row
 - The "Reading text…" progress pill appears while the helper runs and is replaced by the outcome:
   **Copied text**, or **No text found** when nothing was recognized
-- Copy Text on a vanished row reports by kind: "That file has moved or been deleted." for a
+- Copy Text on a vanished row reports by kind — "That file has moved or been deleted." for a
   referenced file, "That image is no longer available." for a pruned blob
 - Copy Text works with clipboard text search off: the helper is bundled either way
 - Copying something else while "Reading text…" shows leaves that copy on the pasteboard, and the
@@ -527,50 +492,24 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   the field in front; a fourth says **Nothing left to paste**; a new copy or a minute's pause
   starts over from the newest; the history's order is unchanged afterwards; holding the shortcut
   or double-pressing it fast never pastes one entry twice
-- Block a sequential paste after staging its entry. The next press retries the same entry.
-  A copy made during the delay must survive and must never be pasted by the pending action.
-- On 27.3, allow one editor and exclude another. Check Quick Actions, Quicklinks and snippets
-  in both. A refused read or password field must never send ⌘C. Cancel a pending read and copy
-  something new. Confirm it survives and the next copy reaches history.
-- Revoke access while reading menus or viewing window rows. Check that old rows cannot activate
-  the app. Run a layout with both editors. The excluded one must never launch or gain focus.
-  Enter a Room with both and verify that other windows stay visible.
-- Check Return and ⌥↵ in TextEdit, Chrome and a sandboxed app's Open or Save panel. Verify each
-  shortcut inserts once in the intended field. Check emoji, files and extension text and file
-  pastes. Change focus or quit the target during the delay. No other app should receive a paste.
 - A text, link, image and file row each drag into another app; a click still selects, a double
   click still pastes, and a right click still opens ⌘K
+- Focus a Nanocast note over a browser text field. Check Paste, Paste as Plain Text, ⌥↵ and
+  Paste Sequentially insert only in the note. Leave the note open, focus the browser field
+  and check that Paste inserts only there. Repeat with Copy as the default and ⌘↵ for Paste.
+- Block a sequential paste after staging its entry. The next press retries the same entry.
+  A copy made during the delay must survive and must never be pasted by the pending action.
+- Check Return and ⌥↵ in TextEdit, Chrome and a sandboxed app's Open or Save panel. Verify each
+  shortcut inserts once in the intended field. Check emoji and file pastes. Change focus or quit
+  the target during the delay. No other app should receive a paste.
 
 ### Launcher and icons
-
-- Start device sign-in from a packed extension with a test issuer. Verify the code stays visible
-  when you open the verification page. Cancel with Escape and check that polling stops. Approve
-  a fresh request, close the command and let a background worker refresh without a prompt.
-  Sign out and check that reopening the command requires a new sign-in.
-- Open a packed extension with a slow first load. Check that only the centered puzzle piece
-  and **Loading…** appear. Reopen with cached rows and verify they stay visible during refresh.
-  The header should show no spinner in either case.
-- Open a packed List with a saved filter other than the first option. Check the first search
-  or page request and the filter value. Change the choice, open a detail and go Back. Reopen
-  the command with that choice removed and check for one request using the first option.
-- Select a valid image and a corrupt image in Finder. Run a packed extension that converts
-  each selected file, then repeat with the file picker. Check that one succeeds, the other
-  reports a failure and both originals are unchanged. Cancel a new selection and verify the
-  previous targets still work. Select 65 items and check that the command explains the limit.
-- Run Open With on a temporary file from a filtered extension list. Check that the default app
-  is marked. Press Escape and verify the query and row stay selected. Press Return again, use
-  the arrows to choose another app and press Return. Verify the file opens there and the default
-  stays unchanged.
-- For the optional widget row, follow the [widget sweep](features/widgets.md#verification).
 
 - Every installed app appears; Settings panes appear under System Settings; running apps show the dot
 - Icons render with no placeholder flash on reopen, and Settings ▸ Applications scrolls without hitching,
   even with the scrollbar thumb dragged from end to end in under a second
 - An app removed since the last open drops out after a reopen
 - Learned ranking still surfaces your habitual result for a short query
-- Return from a packed extension row and a nested Form. Try keeping and clearing the launcher
-  query, then type without clicking. Verify the command stops and its visit saves no search term.
-  A delayed return after Back or reopening the palette must leave the active screen alone.
 - An application row drags onto the Dock and into a Finder window as a copy, never a move, and a
   landed drop hides the palette; a click still launches; no other kind of row drags
 - With two copies of one app indexed (same bundle ID, different folders), ↵ on each opens that
@@ -583,12 +522,12 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 
 ### Hotkeys
 
-- The palette, clipboard, emoji, File Search, and all three Notes shortcuts fire; a per-app shortcut
+- The palette, clipboard, emoji, File Search and all three Notes shortcuts fire; a per-app shortcut
   toggles that app
 - Recording captures a shortcut, and the old binding does not fire while recording
 - A conflicting binding is rejected and names its current owner
 - A double-tap binding fires; Hyper Key remaps and its status dot is green
-- Each Hyper Key choice (Caps Lock and all eight Left/Right modifiers) sends the chord.
+- Each Hyper Key choice — Caps Lock and all eight Left/Right modifiers — sends the chord.
   Quick Press is offered for Caps Lock only, with original-key and Escape actions. Hyper Key never
   requests Input Monitoring
 - Plug in a second keyboard: Caps Lock is Hyper there too. Change Hyper Key to a modifier while
@@ -619,8 +558,8 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   quit Nanocast and Karabiner's own remaps keep working. Remap Caps Lock in Karabiner instead:
   Diagnostics… reports a Karabiner conflict
 - Every binding survives quit and relaunch
-- `Enable Commands` off leaves every pane-owned command listed, searchable and firing: Notes,
-  Clipboard, Emoji, File Search, Snippets, Quicklinks, Calendar, AI and the two layout commands
+- `Enable Commands` off leaves every pane-owned command listed, searchable and firing — Notes,
+  Clipboard, Emoji, File Search, Navigation and the two layout commands
 
 ### Uninstall
 
@@ -633,7 +572,7 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - A running app exits before any files move, including a menu-bar app or one launched during confirmation
 - An app that refuses to quit leaves every item in place after the grace period
 - Search for Accessibility, Device Control and Data Access, and System & App Protection Override.
-  All three reach the same row. Its title matches System Settings on 26, 27.0–27.2 and 27.3+.
+  All three reach the same row. Its title matches System Settings on 27.0–27.2 and 27.3+.
   Check long titles in compact onboarding. On 27.3, a selected-app grant must never show a green
   all-app grant. Returning from System Settings updates the row without requesting access.
 - Without Full Disk Access, check **Open Privacy Settings…** in Permissions and File Search.
@@ -642,34 +581,6 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - With Full Disk Access granted, protected leftovers become selectable; administrator-only items stay locked
 - Escaping mid-scan cancels promptly with no spinner left behind
 - Hiding and immediately restoring the screen never strands an in-flight file icon as a placeholder
-
-### Quicklinks
-
-- A quicklink opens its destination; `{argument}` prompts in order and Backspace steps back
-- `{selection}` with nothing selected opens nothing and shows "Couldn’t get the selected text". With
-  a required `{argument}` too, the argument is asked for first
-- In an allowed editor that omits AX selection, a `{selection}` quicklink still
-  opens with the selected text, the clipboard holds what it held before, and Clipboard History gains
-  no entry for the selection. Repeat it ten times to be sure
-- With **Pass selected text as argument** on, select text and press a quicklink's shortcut: its first
-  free-text argument is filled and the link opens. Blank selection or an `options=` first argument still
-  prompts; Return on the row in the launcher never fills from the selection
-- Opening Search Quicklinks normally focuses search; a readable selection opens directly.
-  Custom-command argument prompts still focus their first missing field
-- In the launcher and Search Quicklinks, open Actions with ⌘K and close with ⌘K or Escape. Immediately
-  type a query, use the arrows and press Return; the palette must accept keyboard input again
-- Pin, duplicate, delete and Open with Default all behave; import and export round-trip
-- Display order is pinned first by pin time, then by name
-
-### Apple Shortcuts
-
-- Off out of the box: the pane lists nothing and no shortcut reaches the launcher
-- Switching on lists every shortcut with the Shortcuts app's icon; ↵ on a row runs it
-- A shortcut added in Shortcuts appears on the next launcher open
-- A row's hotkey runs it with the palette closed; switching the feature off silences it
-- Unchecking a row hides it from search, and its hotkey still fires
-- Deleting a shortcut in Shortcuts frees its alias and hotkey on the next launcher open
-- A shortcut that fails shows Nanocast's dialog with the tool's error
 
 ### File Search
 
@@ -682,7 +593,6 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   Activity Monitor shows the helper's memory, and Nanocast's own footprint is back at its baseline after
 - Enabling in Settings exposes Search Files immediately; it persists across relaunch and backup import
 - Disabling during a query cancels it, returns the open screen to the launcher and deletes the index
-- File Search and Quicklinks remain independently visible in all four enabled/disabled combinations
 - An empty query lists recent files under home; a filename query returns only entries beneath the scopes
 - Files under home rank above system, hidden and bundle files with the same name
 - Creating, renaming and deleting a file in `~/Desktop` shows in results within a second
@@ -701,10 +611,6 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   brings them back
 - A cleared scope list returns nothing and never hangs
 - A missing scope shows the warning triangle without failing the rest of the index
-- Reselect the same scope after a failed scan. Confirm the helper retries it. Cancelling the
-  picker changes nothing. Change roots during a query and verify that old hits and Recent clear.
-- Use two scratch folders. Block one and rebuild. Files from the readable folder still appear.
-  On a test account, revoke and restore Full Disk Access. The blocked files stay out of results.
 - The pattern field takes a click; **Add** and Return add `*.log`, which takes effect after the rebuild
 - **Add Folder…** adds a `~/…` pattern, and that folder's files leave the results after the rebuild
 - Built-in ignore rows carry no remove button; user rows do, and a duplicate or blank is refused
@@ -712,10 +618,8 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - Search Files is absent from Settings ▸ Commands, and `Enable Commands` off leaves its shortcut live
 - Export, clear both lists and the shortcut, re-import: all three return, defaults undo not duplicated
 - **Include file results in the launcher** off (the default): a typed filename lists no Files section
-- **Include file results in the launcher** on: three or more characters list up to five files between Results and the
-  fallbacks; two do not. ↵ opens, ⌘↵ reveals, the copy, paste and ⌃X chords act
-  on the row, and a row drags out as a copy
-- Choosing the Search Files fallback right after opens on the same results without a pause
+- **Include file results in the launcher** on: three or more characters list up to five files below Results; two do not.
+  ↵ opens, ⌘↵ reveals, the copy, paste and ⌃X chords act on the row, and a row drags out as a copy
 - With Pop to Root Search delayed, close and reopen before the timeout: the launcher keeps its query
   and file results. Let the timeout expire, or use Immediately: reopening starts with an empty query
 
@@ -724,15 +628,15 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - With Notes **off**: all three commands are absent, their shortcuts no-op, and the Notes directory is
   not created
 - Enabling in Settings projects Show Notes, Create Note, and Search Notes immediately; the pane's
-  visibility checkboxes and recorders are the only ones; Settings > Commands lists none of the three
+  visibility checkboxes and recorders are the only ones — Settings > Commands lists none of the three
 - Show Notes opens the last active note and focuses an already visible window without hiding it
 - Create Note makes one unique Untitled file, including as the first action in an empty channel
 - Command-P and the Browse button focus search, arrows move selection, Return opens, and Command-N
   creates
 - Empty switcher search reads the complete recent list; title and body searches rank correctly and a
   superseded query never publishes
-- An Untitled note titles itself from its first line as it is typed, in the title bar and, after the
-  autosave, in the browse list; naming it replaces that, and clearing the name brings it back
+- An Untitled note titles itself from its first line as it is typed, in the title bar and — after the
+  autosave — in the browse list; naming it replaces that, and clearing the name brings it back
 - Inline rename updates the Markdown filename without changing source, and starts from that filename
   even where the row shows a derived title; collisions receive a suffix
 - Delete confirms through Nanocast, moves the file to Trash, and selecting another note never loses an
@@ -758,7 +662,7 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - Return continues and leaves lists and quotes, Tab and Shift-Tab nest, ordered lists renumber, `[] `
   becomes a task, and every formatting shortcut works and undoes in one step
 - Pasting a URL over selected text makes a link; pasting anything else is plain text
-- Copy from a rendered line pastes raw Markdown into another app; a snippet keyword expands inside a
+- Copy from a rendered line pastes raw Markdown into another app; dictated text lands inside a
   rendered note and is styled at once
 - The derived title of an Untitled note shows no Markdown markers
 - A narrow window wraps list items under their text, not under the marker
@@ -836,21 +740,6 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - Over a light desktop, the corner matches the palette's, the shadow follows it, and no dark edge shows
   around the glass controls
 
-### Snippets
-
-- With snippets **off**: no launcher entries, no keyword expansion, and no permission prompt at launch
-- Enabling shows the consent dialog **before** the Accessibility prompt
-- Declining leaves the feature off and prompts for nothing
-- After enabling, a keyword expands in a text field; an argument-bearing snippet prompts then delivers
-- A `{selection}` snippet inserted from Search Snippets or its shortcut wraps text selected in an app
-  Accessibility can't read, and the clipboard is restored afterwards
-- Editing a snippet file externally reloads it
-- In the snippet editor's text area (the same field as the quicklink and custom command editors), type
-  a word, then insert a placeholder from its menu: ⌘Z removes only the placeholder, and the snippet
-  keeps the typed word. Insert one again after clicking the menu away from the field: ⌘Z still
-  removes just it. `FormInputTests` can't check this, because the test host doesn't reproduce
-  AppKit's per-event undo grouping
-
 ### Calculator and currency
 
 - `2+2` shows a card; ↵ copies and records to history; unit and date conversions work
@@ -863,70 +752,10 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   that rates are unavailable. A new conversion can retry after one minute offline or 30 minutes for
   other failures. Relaunching during either delay makes no automatic request
 - A bare amount (`1 usd`) answers in the Mac's region currency, and follows a change to
-  System Settings ▸ General ▸ Language & Region without a relaunch, and nothing prompts for location
+  System Settings ▸ General ▸ Language & Region without a relaunch — and nothing prompts for location
 - A crypto query (`1 btc`, `0.5 sol to eur`) answers, and `1 usd to btc` stays in plain notation
 - `1000 usd in eur/12` converts and then divides; copying preserves the euro amount and code.
   `100km/h in m/s / 2` retains the compound target, and `1000 usd in eur / 0` stays silent
-
-### Calendar and meetings
-
-- With Calendar **off**: no launcher entries, no card, no permission prompt at launch
-- Enabling shows the consent dialog **before** the macOS prompt; declining prompts for nothing
-- After Calendar permission is reset, Settings ▸ Calendar offers `Allow Calendar Access…` and asks
-  again; after denial it offers System Settings instead
-- With a meeting four minutes out, an empty palette shows the card on top, provider glyph and all
-- The countdown steps on the minute boundary rather than on a keystroke
-- ↵ joins: a Zoom link opens the Zoom app, and the browser where no app claims the scheme
-- Typing a character swaps the card for the calculator's; ↑/↓ never lands on a phantom row
-- Unchecking a calendar drops its events from the launcher and My Schedule, and survives a relaunch
-- `Show in launcher` off drops the meeting entries from the launcher, yet typing `My Schedule`
-  still finds the command, and it still lists the meetings
-- Adding or deleting an event in Calendar.app updates an open palette without a reopen
-- A meeting with no link is listed and searchable, and answers Open in Calendar rather than Join
-- Two upcoming meetings with titles in reverse alphabetical order appear earliest first in the
-  launcher's Meetings section and the `Meetings` category listing, even after opening the later one
-- Import a backup taken with Calendar on: it comes back **off**, and no calendar toggle travels
-- Calendar in Menu Bar on Disabled: the calendar item is gone and Nanocast's own item is unaffected;
-  turning `Show in menu bar` off leaves an enabled calendar item in place, and both off leaves neither
-- On Meeting Title with Show Upcoming Events at 5 minutes, the title and countdown appear at T-5 and
-  step on the minute boundary, not on a keystroke
-- `Only show events with meetings` hides a linkless event and shows it again when unchecked
-- `Hide when there are no upcoming events` removes the item whenever it would show only the glyph or
-  `No upcoming events`: on Today after the last event, on 5 minutes between meetings too. It returns
-  with the next event and never moves the `Calendar in Menu Bar` picker off its choice
-- Hide Current Event on Automatically clears the entry at the start and hands the space to the next
-  event inside its lead time; on 5 minutes it lingers counting up, then clears
-- Clicking the calendar item opens `Join <title>`, `Open in Calendar...`, `My Schedule` and
-  `Calendar Settings...` and nothing else; the second opens that event in Calendar.app, while a bare
-  click never joins
-- Camera Preview on: ↵ on the join card opens the panel **already showing live video**: no black
-  frame, no blank mid-preview; ↵ joins, Esc drops the join; the camera light goes out with the
-  panel, and the first run prompts once, before any panel appears
-- With Open Camera or the join card up, changing a video effect in Control Center leaves the preview
-  live; the next click outside both the panel and system UI then closes it, and Esc does once the
-  panel is clicked
-- A meeting that ends leaves the launcher results and `My Schedule` on the same minute boundary it
-  leaves the menu bar, with the palette open or closed over the end
-- Auto Join on: the meeting opens itself at its start, **once**: dismiss it and it does not return.
-  With confirm on and camera preview off, the dialog asks first
-- Arming Auto Join during a meeting already under way joins nothing
-- `Only join known meeting services` on: an event whose only link is a booking page or document
-  neither asks nor opens at its start, while a Zoom or Meet event beside it still joins; the join
-  card still offers both
-- Sleeping over a meeting's start and waking past it reloads the events; one still inside the window
-  joins, one long past does not
-- Create Event opens the launcher form with only Title, Start and Duration, defaulting to Now and
-  30 min. Blank and whitespace-only titles disable the action, including ⌘↵. Tab/Shift-Tab cycle the
-  fields; Return/Space/Down open a focused choice, and Escape closes that menu before the form.
-- Back or Escape restores the search and selection that opened Create Event; a hotkey-opened form
-  closes instead. Disabling Calendar closes the editor, and revoked permission cannot write an event.
-- Create Event writes to the default calendar and shows up on the card, the schedule and the launcher
-  without a relaunch; start offsets are measured at save, not when the editor opens.
-- Arrow keys move the caret in the event title field, and still step the Set Volume slider.
-- Every command row of Settings ▸ Calendar has Add Alias, Record Hotkey and a checkbox, and none of
-  the five appears in Settings ▸ Commands
-- Export with auto join and camera preview on, import onto a clean profile: both come back **off**,
-  while the menu-bar settings carry over
 
 ### File favorites
 
@@ -934,9 +763,9 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   empty query: both appear with app favorites in insertion order, including after relaunch.
 - Move files and apps across each other with ⌥⌘↑/↓ and the matching menu actions; selection follows
   the moved row. Remove a favorite through either path; selection stays within Favorites.
-- Hold ⌘ and check that each displayed ⌘1–⌘0 opens that favorite, including with the meeting card
-  above Favorites and from the compact palette. The chords slide in from the trailing edge and
-  vanish at once on release; ⌘, never shows them before Settings opens, even with ⌘ held past the delay.
+- Hold ⌘ and check that each displayed ⌘1–⌘0 opens that favorite, including from the compact palette.
+  The chords slide in from the trailing edge and vanish at once on release; ⌘, never shows them before
+  Settings opens, even with ⌘ held past the delay.
 - Search for a saved filename, including a short query and accented text: the favorite appears once.
   Turn off launcher file results and verify saved files remain available. Disable File Search and verify they disappear.
   Re-enable it: their order returns.
@@ -974,63 +803,30 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   Room toggles between the last two, including two presses during the first transition. With a
   different room previewed, the shortcut fades that preview and shows the destination HUD. Tidy
   Current Room puts moved windows back
+- On 27.3, revoke access while reading menus or viewing window rows. Check that old rows cannot
+  activate the app. Allow one editor and exclude another, then run a layout with both. The excluded
+  one must never launch or gain focus. Enter a Room with both and verify that other windows stay
+  visible.
 
-### Deeplinks
+### Search visibility and import setup
 
-Debug answers `nanocast-dev://`; use that scheme for every link below.
-
-- ⇧⌘C on a command, window command, system action and quicklink row says Deeplink copied; ⌘K lists
-  Copy Deeplink there, and not on an application or a System Settings pane. A row's link starts
-  `nanocast-dev://`
-- Type into a quicklink's and a custom command's argument fields, then ⇧⌘C: the link carries the
-  values, and opening it fills the same fields
-- Copy an extension command link with text, a choice and a secure field filled. Open it in a
-  fresh Dev process. Only text and choice travel in the URL, and the launcher asks for the secure
-  field again. Try an invalid choice and check that no consent dialog appears.
-- Remove a developer link while the consent dialog is open. Always Allow must leave the worker
-  stopped and the allowance list unchanged.
-- Right-click a shortcut field in Settings (a command, a quicklink): Copy
-  Deeplink copies its link. The onboarding shortcut keys and General's App Launcher field offer no menu
-- The note switcher's link button, and Copy Deeplink in the AI Chat sidebar and window menu, copy a
-  link that reopens that note or chat; a renamed note's old link reports the missing file
-- `open -g` each copied link with the palette closed: it runs what the row's shortcut runs
-- Quit Nanocast, then `open -g` a command link: the app starts and runs it
-- Open a window command's link with a plain `open` (no `-g`): after the question, it moves the
-  window of the app you were in, not Nanocast
-- Open a command's link twice: it toggles, as its shortcut does. Turn the feature off: the link shows
-  a HUD naming it and runs nothing
-- Hide a command from launcher search: its link still runs. Open a mistyped link, or a quicklink
-  link with a made-up UUID: a HUD says it can't open it, and nothing asks
-- The first link to a window command, system action or quicklink asks. Return chooses Cancel. Run
-  Once runs it and asks again next time; Always Allow runs it and never asks again. Settings →
-  General → Deeplinks lists it; remove it there and the next link asks again. A clipboard-history
-  link with no input never asks. Export a backup: the allowed list is not in it
-- `search?fallbackText=echo%20hi` asks first and shows `echo hi`; Cancel leaves the launcher closed.
-  Always Allow it: the same link no longer asks, `search?fallbackText=echo%20bye` still does
-- Open two asking links back to back: only the first asks; the second runs nothing
-- `command/search-files?fallbackText=~/Downloads/`, `command/clipboard-history?fallbackText=a`,
-  `command/switch-windows?fallbackText=a` and `search?fallbackText=2%2B2` (after allowing) open their
-  screen already searching. `command/ai-chat?fallbackText=hi` types into Quick AI and
-  `command/ai-chat-window?fallbackText=hi` into the window, and neither sends
-- A quicklink `https://example.com/?q={argument}`: `?arguments=%7B%22Argument%22%3A%22x%22%7D` and
-  `?fallbackText=x` both open `?q=x`; with no input it asks for the argument. A custom command with
-  one argument and `?arguments=%5B%22x%22%5D` runs with `$1` = `x`
-- `command/create-quicklink?context=%7B%22name%22%3A%22Docs%22%2C%22link%22%3A%22https%3A%2F%2Fexample.com%22%7D`
-  opens the editor filled in; Cancel saves nothing. `command/create-snippet?fallbackText=hello` and
-  `command/create-note?fallbackText=hello` start with `hello`
-- `command/create-quicklink?context=` with a list of two, one already in the library: it asks to add
-  two, showing each name and link, adds one, and the HUD says so. The same for `create-snippet`,
-  whose question shows names
-- Select text in TextEdit, then run Create Snippet from its hotkey and from the launcher: the editor
-  starts with that text, and the clipboard is untouched
-- `system-action/set-volume?fallbackText=30` sets 30% with no picker; `?fallbackText=300` reports the
-  link before asking and changes nothing. `note/..` reports it too
-- `window-size?arguments=%7B%22width%22%3A%22800%22%2C%22height%22%3A%2260%25%22%7D` sizes the front
-  window to 800 pt by 60%; `"width":"0"` reports the link
-- `?arguments=nope` on any link: a HUD says it can't open it, and nothing runs
-- `settings/permissions` opens Settings on Permissions; `settings/nope` shows the HUD
-- A quicklink whose link is `nanocast-dev://window-command/left-half` moves the window without
-  asking. One whose link is another quicklink's says it can't, and nothing loops
+- Assign a shortcut to Search Emoji & Symbols. Clear its checkbox and verify the command
+  leaves search, the shortcut stays editable and works, and the hidden state is explained.
+- Hover over the first checkbox in Emoji & Symbols and one in Applications. The small **Show in
+  search** tooltip should be centered above the tick, fully visible and gone on mouse exit.
+- **Enable Emoji Search** starts on. Turn it off with the picker open and check that the launcher
+  returns, the compact button disappears and the shortcut stops working. Turn it on again and
+  verify the same shortcut, hidden state, compact slot, pins and appearance return.
+- Repeat with Search Files. Turn off File Search and verify the saved shortcut stops dispatching.
+  Turn it back on and verify that the shortcut returns with the original search visibility.
+- Disable a custom command with its switch. Verify its shortcut stops.
+- Import a Raycast export in onboarding and in Backup. Check the summary, unsupported bindings,
+  the current owner of any conflicting shortcut, and the absence of unchecked categories.
+- Restore a Notes-only archive from the launcher. Verify setup is offered if Notes is off and
+  returning to Backup after visiting another pane retains the report until Done.
+- With shortcut monitoring unavailable, restore a double-Command launcher shortcut and a hidden
+  double-Shift Emoji shortcut. Check for one **Modifier-only shortcuts** access request. After
+  granting access, the request disappears and the Emoji row says the shortcut still works.
 
 ### Settings and backup
 
@@ -1044,26 +840,26 @@ Debug answers `nanocast-dev://`; use that scheme for every link below.
 - Activity Monitor shows a Nanocast Dev (Settings) row while Settings is open, and it is gone a moment
   after the window closes; the main app's own footprint stays flat after visiting every pane
 - Settings comes to the front from the menu bar, ⌘, in the palette, the launcher's Settings command,
-  About, `nanocast-dev://settings/<pane>` sent from another app, and the Dock icon's reopen
+  About, and the Dock icon's reopen
 - ⌘Q in Settings closes only Settings; quitting or killing the main app closes Settings too
 - Close Settings and immediately open it on another pane. The new process lands on the requested
   pane. Repeat after saving a shortcut and verify the shortcut is still bound.
 - Rebuild the Debug app while it runs, then open Settings: a relaunch dialog appears instead, and
   Relaunch brings back a Nanocast whose Settings opens
-- Quit Nanocast from the app menu with dictation running and a note edited a moment before: it exits
+- Quit Nanocast from the app menu with a note edited a moment before: it exits
   within a few seconds with the note saved, and a second ⌘Q during that wait changes nothing.
   Relaunch from the update pill or the rebuild dialog brings back one responsive Nanocast after the
   old one has gone, and the relaunch opens the palette; opening it again from Finder shows it too
 - While a shortcut records in Settings, the main app's shortcuts stay silent (⌃Space opens nothing and
   the recorder reports the conflict); `kill -9` the Settings process mid-recording and they work again
-- A palette editor opened from Settings (custom command, quicklink, snippet, room) saves, and the
+- A palette editor opened from Settings (custom command, room) saves, and the
   pane lists the change; a delete in the pane leaves the launcher at once
-- Saving a new quicklink, snippet or custom command shows a "… created" HUD, and saving an edit shows
+- Saving a new custom command shows a "… created" HUD, and saving an edit shows
   "… saved", whether the editor closes or returns to its browser; a failed save shows none
 - Favorite a launcher item while a Settings deletion confirmation is open for a different favorite.
   Confirm the deletion and verify the new favorite survives.
-- Mirrored status updates live: File Search indexing, iCloud Sync, a dictation model download,
-  MCP server state, Hyper Key status and diagnostics
+- Mirrored status updates live: File Search indexing, Hyper Key status and diagnostics, and the
+  update check
 - A feature switch takes effect in the launcher immediately; every setting survives relaunch
 - Export produces a `.nanocast`; import applies it and reports a per-category summary, and the
   launcher shows the imported ranking, frequent emoji, calculator history, pins, notes and clips at once
@@ -1071,56 +867,9 @@ Debug answers `nanocast-dev://`; use that scheme for every link below.
 - Untick a category on **import** and confirm it did not arrive, while the ticked ones did
 - An image clip round-trips and still renders; the archive can then be deleted without breaking it
 - A file whose `manifest.json` `format` was hand-edited is refused **with a message naming it**
-- Cancelling the save panel leaves nothing in `~/Library/Caches/com.abueammar.tinycast.dev/backup-staging/`
-- **`snippetsEnabled` is not in the exported file**, and importing does not enable snippets
-- Nothing in the extracted tree names a Keychain item or an AI conversation
-- Export only Quicklinks: the file holds `quicklinks.json` with their shortcuts, and importing it
-  restores both without touching settings; every Not Included row shows its reason on hover
-
-### Search visibility and import setup
-
-- Assign a shortcut to Search Emoji & Symbols. Clear its checkbox and verify the command
-  leaves search, the shortcut stays editable and works, and the hidden state is explained.
-- Hover over the first checkbox in Emoji & Symbols and one in Applications. The small **Show in
-  search** help tag should be fully visible, even in the last row. Move to a different control
-  and check that the old label disappears.
-- **Enable Emoji Search** starts on. Turn it off with the picker open and check that the launcher
-  returns, the compact button disappears and the shortcut stops working. Turn it on again and
-  verify the same shortcut, hidden state, compact slot, pins and appearance return.
-- Repeat with Search Files. Turn off File Search and verify the saved shortcut stops dispatching.
-  Turn it back on and verify that the shortcut returns with the original search visibility.
-- Disable a quicklink and a custom command with their switches. Verify both shortcuts stop.
-- Import a Raycast export in onboarding and in Backup. Check the summary, unsupported bindings,
-  the current owner of any conflicting shortcut, and the absence of unchecked categories.
-- Import the same snippets twice with Snippets off. Cancel Set Up and verify the files exist once
-  and expansion stays off. Accept the confirmation and check keyword expansion with access granted.
-- Restore a Notes-only archive from the launcher. Verify setup is offered if Notes is off and
-  returning to Backup after visiting another pane retains the report until Done.
-- With shortcut monitoring unavailable, restore a double-Command launcher shortcut and a hidden
-  double-Shift Emoji shortcut. Check for one **Modifier-only shortcuts** access request. After
-  granting access, the request disappears and the Emoji row says the shortcut still works.
-
-### iCloud Sync
-
-Needs a Dev build signed with `Config/Local.xcconfig` ([signing.md](signing.md)). A second macOS user
-signed in to the same Apple ID is a second Mac on one machine.
-
-- A self-signed contributor build shows "iCloud Sync needs a signed release build" and nothing crashes
-- Turning sync on asks first, then shows "Setting up…" and settles on "Up to date"; the counts match
-- Join with Snippets disabled and no Notes folder. Verify waiting categories appear and setup
-  is offered. Turn on Notes without opening its editor and verify notes arrive. Cancel Snippets
-  setup and verify the first Mac's switches stay unchanged. After accepting, check both counts.
-- Disconnect a previously synced notes folder and retry. Verify no remote note is deleted.
-- On the second Mac: notes, snippets, quicklinks, a hotkey, an alias, a favorite and an appearance
-  change arrive; no note is rewritten or renamed when both Macs already held it
-- Edit the same note on both while offline: the later edit wins; an open note with unsaved typing
-  keeps it and uploads it
-- Delete a note on one Mac: it moves to the Trash on the other
-- A clashing hotkey keeps each Mac's own choice and is not bounced back
-- Unchecking a category stops it in both directions; checking it again merges rather than deletes
-- Remove the other Mac: it turns sync off there and says why
-- Delete iCloud Data turns sync off on every Mac and leaves their data
-- Signing out of iCloud shows the reason; signing back in resumes on its own
+- Cancelling the save panel leaves nothing in `~/Library/Caches/com.nanocast.app.dev/backup-staging/`
+- **`clipboardTextSearchEnabled` is not in the exported file**, and importing does not enable clipboard
+  text recognition
 
 ### Clean install
 
@@ -1128,16 +877,14 @@ The realistic storage failure is a store that crashes on an absent file rather t
 Wipe the Dev channel and check that path directly:
 
 ```sh
-rm -rf ~/Library/Caches/com.abueammar.tinycast.dev
-rm -rf "$HOME/Library/Application Support/com.abueammar.tinycast.dev"
+rm -rf ~/Library/Caches/com.nanocast.app.dev
+rm -rf "$HOME/Library/Application Support/com.nanocast.app.dev"
 rm -rf ~/.config/nanocast-dev
-defaults delete com.abueammar.tinycast.dev 2>/dev/null || true
-tccutil reset Accessibility com.abueammar.tinycast.dev 2>/dev/null || true
+defaults delete com.nanocast.app.dev 2>/dev/null || true
+tccutil reset Accessibility com.nanocast.app.dev 2>/dev/null || true
 ```
 
-- Launches with every store directory absent: no crash, no hang; onboarding runs
-- With no saved app language, onboarding uses the primary system language if supported, otherwise
-  English; a saved language stays unchanged on relaunch
+- Launches with every store directory absent — no crash, no hang; onboarding runs
 - The onboarding intro dims only the display where the wizard opens. The window is revealed from
   the logo, at the launcher's default position on that display. The soft circular edge is the only
   part of the window that fades. The logo stays visible throughout. The menu bar and the desktop
@@ -1175,11 +922,11 @@ tccutil reset Accessibility com.abueammar.tinycast.dev 2>/dev/null || true
   keys; record a different shortcut. Return activates the violet Get Started button even without a
   binding.
   Settings still adds a Dock entry while open and removes it when the last ordinary window closes
-- Palette opens and lists apps; clipboard, quicklinks, snippets and calculator history are all empty
+- Palette opens and lists apps; clipboard, custom commands and calculator history are all empty
   and all accept a first entry
 - Notes creates no directory until Show, Create, or Search is first used, then accepts its first edit
 - **Every setting shows its intended default.** Walk the panes: this is what catches a broken
   absence-versus-`false` read
 - Quit and relaunch: everything created above persisted
-- Nothing was written outside `com.abueammar.tinycast.dev/`. Channel isolation is not negotiable: a
-  Dev build writing into the stable app's directory is a defect even though the data is disposable
+- Nothing was written outside `com.nanocast.app.dev/`. Channel isolation is not negotiable — a Dev build
+  writing into the stable app's directory is a defect even though the data is disposable

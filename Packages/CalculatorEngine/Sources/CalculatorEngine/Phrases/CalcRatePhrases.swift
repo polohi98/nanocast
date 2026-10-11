@@ -34,7 +34,7 @@ enum CalcRatePhrases {
             let total = CalcExpressionParser.value(grouped(parts[0]) + [.op(.multiply)] + grouped(parts[1]))
         else { return nil }
         return .phrase(
-            query, .quantity(total), target: String(localized: "Total", bundle: .module))
+            query, .quantity(total), target: "Total")
     }
 
     // MARK: - Transfers
@@ -50,7 +50,7 @@ enum CalcRatePhrases {
             case .unit(let unit) = duration.kind, unit.category == .time
         else { return nil }
         return durationCard(
-            duration.amount * unit.factor, query: query, badge: String(localized: "Duration", bundle: .module)
+            duration.amount * unit.factor, query: query, badge: "Duration"
         )
     }
 
@@ -76,8 +76,8 @@ enum CalcRatePhrases {
         duration.amount *= saved ? 1 - 1 / speed : 1 / speed
         let badge =
             saved
-            ? String(localized: "Time Saved", bundle: .module)
-            : String(localized: "Duration", bundle: .module)
+            ? "Time Saved"
+            : "Duration"
         return duration.amount.isFinite ? .phrase(query, .quantity(duration), target: badge) : nil
     }
 
@@ -110,7 +110,7 @@ enum CalcRatePhrases {
         let suffix = "/" + per.symbol
         return .phrase(
             query, .value(display: display + suffix, copyText: copyText + suffix),
-            target: String(localized: "Rate", bundle: .module),
+            target: "Rate",
             canChain: false)
     }
 }
