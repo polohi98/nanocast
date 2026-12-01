@@ -829,6 +829,24 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
   double-Shift Emoji shortcut. Check for one **Modifier-only shortcuts** access request. After
   granting access, the request disappears and the Emoji row says the shortcut still works.
 
+### Screenshot
+
+- Capture Screenshot from the palette: the frozen screen covers the menu bar, the palette is not in it, and Reduce Motion shows no zoom
+- Hover highlights the window under the cursor, a click takes it, and ⌘A takes the display
+- The cursor is a crosshair over the screen, a resize arrow over an edge, a hand inside the area and an arrow over the toolbar, while another app stays frontmost
+- The loupe follows the cursor, flips at the display edges, and C copies the same hex that Digital Color Meter shows in sRGB
+- A click on a window that another window covers copies the whole window, with transparent corners and no shadow
+- Every tool draws what its row in [features/screenshot.md](features/screenshot.md#tools) says, and the copied PNG matches the overlay
+- Text typed with the Pinyin input method shows its candidate window above the overlay
+- A pin opens over the area, drags, zooms with scroll and pinch, copies with ⌘C, and closes with Esc
+- ↩ copies a PNG with the exact pixel size of the area, which clipboard history records, and ⌘S saves one to the save folder
+- With an area, Esc copies the same PNG as ↩, and the ✗ button closes without a copy. With no area, Esc closes
+- A scrolling capture of a browser page and of a long Notes note scrolls to the end by itself, and copies one long image with no repeated or missing rows and one copy of a sticky header
+- A scrolling capture opens the long image in the editor at the end of the page and on ✓. It scrolls, the handles crop it, every tool draws on it, and the copied PNG has the cropped size
+- During a scrolling capture, nothing scrolls before Start, Space stops and starts it, the border and the bar are not in the image, Esc copies, and moving the mouse neither stops it nor ends up in the image
+- On two displays with different scales, each overlay lines up 1:1 with its screen
+- After the capture closes, `footprint -p "Nanocast Dev"` reports the value it had before the capture
+
 ### Settings and backup
 
 - General → Automatically check for updates defaults on; turn it off and relaunch: it stays off,
