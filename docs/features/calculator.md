@@ -3,7 +3,7 @@
 The local [CalculatorEngine](../../Packages/CalculatorEngine/Package.swift) package evaluates
 queries and formats answers. Its `Dates/`, `Currency/` and `Units/` directories own their lookup
 tables. The app owns `CalcMemo`, the rate store, region monitoring, history and the palette UI in
-`Tinycast/Features/Calculator/`. Widgets use the same clock formatting as the calculator.
+`Nanocast/Features/Calculator/`. Widgets use the same clock formatting as the calculator.
 
 ## Invariants
 

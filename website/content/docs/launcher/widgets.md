@@ -9,7 +9,7 @@ under the widget you want. The previews use sample data.
 To show widgets below search in the [compact launcher](/docs/palette#appearance), turn on
 **Show Widgets in Compact Mode** in **Settings → Widgets**. If the switch is dimmed, click
 the link below it, choose **Compact** under **Window mode**, then click **Back**.
-Tinycast remembers your choice when you switch modes. Your shortcut buttons return when
+Nanocast remembers your choice when you switch modes. Your shortcut buttons return when
 you turn off the switch or hide the widgets.
 
 Press <kbd>↑</kbd> in the empty search field to select the first widget or <kbd>↓</kbd> to
@@ -45,7 +45,7 @@ If Calendar, Notes or AI is off, click its widget to open that feature's setting
 | Memory Usage     | See how much memory you're using. At **50%** width or more, you also see total memory and the percentage used.             |
 | CPU Usage        | See the total across all cores. At **50%** width or more, you also see **User** and **System** separately.                 |
 
-The graphs cover the past minute. Tinycast only takes readings while the graphs are visible.
+The graphs cover the past minute. Nanocast only takes readings while the graphs are visible.
 Click any graph to open Activity Monitor.
 
 Before sharing your screen, you can turn on **Hide note and chat titles** in **Settings → Widgets**.
@@ -53,7 +53,7 @@ This also hides titles in the widgets' Actions menus.
 
 ## Track a flight
 
-Enter a number such as **BA282** to follow the flight nearest to the current time. Tinycast
+Enter a number such as **BA282** to follow the flight nearest to the current time. Nanocast
 accepts spaces and lowercase letters. Clear the number to stop tracking.
 
 Give Flight Tracker at least **67%** of the row to see both airport clocks and the flight’s
@@ -61,8 +61,8 @@ progress. Open it to see the route on Apple Maps when both airport locations are
 The map labels estimated positions. Press <kbd>return</kbd> to copy the flight number,
 <kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd> to copy the arrival time or <kbd>⌘</kbd><kbd>R</kbd> to refresh.
 
-Tinycast sends the flight number to tinycast.dev when you view the widget or its details.
-The card updates every 30 seconds. Tinycast reuses a flight for five minutes and a confirmed
+Nanocast sends the flight number to tinycast.dev when you view the widget or its details.
+The card updates every 30 seconds. Nanocast reuses a flight for five minutes and a confirmed
 miss for 24 hours. Each Mac has its own flight number.
 
 ## Use the keyboard

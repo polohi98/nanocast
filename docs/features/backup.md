@@ -1,6 +1,6 @@
 # Backup
 
-Export and import of Tinycast's own data as a single `.tinycast` file, plus the entry point for
+Export and import of Nanocast's own data as a single `.nanocast` file, plus the entry point for
 importing a Raycast export. The feature lives in `Features/Backup/`.
 
 A backup carries one independently selectable category per feature with data of its own, ticked on
@@ -54,7 +54,7 @@ forgotten.
 | `Model/BackupExclusion.swift`                             | What never travels, with the reason the pane shows under Not Included                  |
 | `Model/BackupManifest.swift`                              | The table of contents, the format constant and its guard                               |
 | `Model/BackupBundle.swift`                                | The payload directory's layout and part-by-part encode/decode                          |
-| `Model/BackupArchive.swift`                               | Directory ⇄ `.tinycast`; the only file importing `AppleArchive`                        |
+| `Model/BackupArchive.swift`                               | Directory ⇄ `.nanocast`; the only file importing `AppleArchive`                        |
 | `Model/BackupClipboardItem.swift`                         | The portable clip, with bundle-relative image names                                    |
 | `Model/SettingsBackup.swift`                              | The settings, hotkey payloads, one slice per JSON category, and their `Codable` shape  |
 | `Model/SettingsBackupCoverage.swift`                      | The coverage declaration checked by `SettingsBackupTests`                                            |
@@ -66,7 +66,7 @@ forgotten.
 | `Service/SettingsBackup+Stores.swift`                     | Live stores ⇄ `SettingsBackup`: `gather` and the field-by-field `apply`                |
 | `Service/BackupActions.swift`                             | The effectful half: file pickers, the archive calls, dialogs, the settings-file switch |
 | `Service/RaycastDecoder.swift`                            | Container recognition, decrypt and decode                                              |
-| `Service/RaycastImportReader.swift`                       | Raycast → Tinycast field mapping                                                       |
+| `Service/RaycastImportReader.swift`                       | Raycast → Nanocast field mapping                                                       |
 | `Service/Scrypt.swift`, `Platform/Compression/Zlib.swift` | The crypto and decompression primitives                                                |
 | `Settings/BackupCategorySelection.swift`                  | The category checkboxes, on both halves of the pane                                    |
 | `Settings/BackupSettingsView.swift`                       | The pane, which also holds the [settings file](settings-file.md) switch                |
@@ -180,6 +180,6 @@ Per category:
 An `id` never travels with a clip: `items.id` is `UNIQUE`, so a re-import minting fresh identities is
 what keeps a second pass from silently failing its inserts. Same reasoning as `QuicklinkArchive.merge`.
 
-The old flat `Tinycast-Settings-*.json` export is gone rather than deprecated, and nothing reads it.
+The old flat `Nanocast-Settings-*.json` export is gone rather than deprecated, and nothing reads it.
 
 Raycast import is documented separately in [raycast-import.md](raycast-import.md).

@@ -1,8 +1,8 @@
 # CalculatorEngine
 
-**Part of [Tinycast](../../README.md)** · [Local Swift package](Package.swift) · Swift 6.4 · macOS 26+
+**Part of [Nanocast](../../README.md)** · [Local Swift package](Package.swift) · Swift 6.4 · macOS 26+
 
-Tinycast’s [inline calculator](../../docs/features/calculator.md) uses CalculatorEngine for
+Nanocast’s [inline calculator](../../docs/features/calculator.md) uses CalculatorEngine for
 arithmetic, unit and currency conversions, dates and time zones. The package uses Foundation
 and has no third-party dependencies.
 
@@ -48,7 +48,7 @@ apply to earlier calculations too.
 
 ## Run the tests
 
-The [calculator tests](Tests/CalculatorEngineTests) run with the rest of Tinycast.
+The [calculator tests](Tests/CalculatorEngineTests) run with the rest of Nanocast.
 Choose **Run All Tests** in VS Code or run this command from the repository root.
 
 ```sh

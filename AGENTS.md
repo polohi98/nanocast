@@ -1,6 +1,6 @@
-# Tinycast
+# Nanocast
 
-Tinycast is a native macOS menu-bar launcher built with SwiftUI and AppKit. It runs as an accessory
+Nanocast is a native macOS menu-bar launcher built with SwiftUI and AppKit. It runs as an accessory
 with no Dock icon and has no third-party dependencies. It supports macOS 26 and later and requires
 Swift 6 with complete strict concurrency checking.
 
@@ -29,7 +29,7 @@ wrappers and avoid speculative compatibility layers. See [platform choices](docs
 - **Ownership.** `AppCore` wires shared services in the main app and Settings. Keep feature state
   with the coordinator, store or session that owns its lifetime. Route feature actions through
   the coordinator. Do not create competing singletons.
-- **Processes.** Only Tinycast code runs in a `ProcessRole` with the app's privacy grants, Keychain
+- **Processes.** Only Nanocast code runs in a `ProcessRole` with the app's privacy grants, Keychain
   items and preferences. Other processes link only to the main app. A store that Settings writes
   outside `UserDefaults` needs a `SharedDomain` to prevent stale writes from the main app.
   See [Processes](docs/architecture.md#processes).
@@ -54,7 +54,7 @@ wrappers and avoid speculative compatibility layers. See [platform choices](docs
   changes Dark. Do not edit `DesignSystem/Scrolling/EdgeDissolve.swift` or `ThinScrollbar.swift`.
 - **Dialogs.** Use `DialogController` for questions and `HUDPresenter` for reports. Settings panes
   use SwiftUI's `confirmationDialog` or `alert` as sheets. Never use `NSAlert` or system popovers.
-- **Data.** Key persisted state by `Bundle.main.bundleIdentifier` so Tinycast Dev stays separate
+- **Data.** Key persisted state by `Bundle.main.bundleIdentifier` so Nanocast Dev stays separate
   from the installed app. Preserve user data across upgrades. Add migrations when necessary.
   Follow each feature's compatibility and recovery requirements. Track temporary migrations
   and their removal in [migrations.md](docs/migrations.md).
@@ -72,7 +72,7 @@ wrappers and avoid speculative compatibility layers. See [platform choices](docs
   translate all eight languages. See [Localization](docs/development.md#localization).
 - Use `IconTile` in Settings, the main launcher list and widgets. Dedicated feature lists use
   `ResultRowSymbol`. Follow the [icon pack](docs/ui.md#icon-pack) for symbols and tints.
-- Xcode owns signing and packaging. Keep `Tinycast.xcodeproj` and `Package.swift` in sync for
+- Xcode owns signing and packaging. Keep `Nanocast.xcodeproj` and `Package.swift` in sync for
   targets, resources and dependencies. Both discover Swift files in their target folders.
 - Use Swift Testing with isolated fixtures. Keep unit tests away from shared defaults, the general
   pasteboard and real app paths. [UI automation](docs/testing.md#end-to-end-ui-tests) runs separately.

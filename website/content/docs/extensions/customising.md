@@ -12,16 +12,16 @@ commands opens the same settings.
 Any settings the extension defines appear as native controls: checkbox, dropdown, text field,
 password field, file picker, folder picker or app picker.
 
-They're saved separately for each extension in Tinycast's own folder and removed when you uninstall
+They're saved separately for each extension in Nanocast's own folder and removed when you uninstall
 the extension.
 
 Preferences the extension needs say **Required**. If one is empty when you run a command,
-Tinycast names the missing preferences and offers **Configure Extension**, which opens these
+Nanocast names the missing preferences and offers **Configure Extension**, which opens these
 settings.
 
 ## Launcher icon
 
-In Tinycast Dev, open the extension's settings and expand **Launcher icon**.
+In Nanocast Dev, open the extension's settings and expand **Launcher icon**.
 Choose an SF Symbol or import a single-color SVG with a transparent background (up to 64 KiB).
 You can search the suggestions or enter an exact symbol name.
 

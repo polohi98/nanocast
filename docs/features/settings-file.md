@@ -1,7 +1,7 @@
 # Settings file
 
-An opt-in mirror of Tinycast's preferences, the launcher's items and all of window management in
-`~/.config/tinycast/settings.json`, switched on in **Settings → Backup → Settings File**. `UserDefaults`
+An opt-in mirror of Nanocast's preferences, the launcher's items and all of window management in
+`~/.config/nanocast/settings.json`, switched on in **Settings → Backup → Settings File**. `UserDefaults`
 stays the store; the file follows it, and an edit made to the file applies at once. The machinery lives
 in `Features/Settings/` (`Model/`, `Service/`, `SettingsFileSchema.swift`), the launcher's part in
 `Features/Launcher/`, and window management's in `Features/WindowManagement/`.
@@ -17,11 +17,11 @@ in `Features/Settings/` (`Model/`, `Service/`, `SettingsFileSchema.swift`), the 
   `SettingsFileTests` checks those paths stay absent.
 - **`SettingsFileSchema`'s switch is exhaustive.** A new `SettingsFileKey` case fails to build until it
   is bound to a property.
-- **A bad edit never costs a setting.** A key the file leaves out keeps its value; a value Tinycast
+- **A bad edit never costs a setting.** A key the file leaves out keeps its value; a value Nanocast
   can't use keeps the current one and is reported; an unknown key is reported and ignored; invalid JSON
   applies nothing. An invalid record in a list is skipped and reported, and the rest still apply. A
   record's field left out or of the wrong type keeps its value, and `null` clears it.
-- **Imports preserve hand formatting.** Tinycast reads the file without rewriting it.
+- **Imports preserve hand formatting.** Nanocast reads the file without rewriting it.
 - **Content and machine state never enter it.** Notes, snippets, custom commands, quicklinks, MCP
   servers and AI connections stay where they are (the file can say which folder notes and snippets
   live in, never what is in them), as do the palette's position, the shortcuts and aliases of
@@ -52,9 +52,9 @@ city locally in Settings.
 ```
 
 The other identifiers are `flightTracker`, `notes`, `aiUsage`, `chatSessions`, `nowPlaying`, `network`, `memory` and
-`cpu`. Tinycast Dev also accepts `extension-command:<extension-id>/<command-name>` for a view
+`cpu`. Nanocast Dev also accepts `extension-command:<extension-id>/<command-name>` for a view
 command that offers a widget. For example, use `extension-command:hello/browse-tasks` for
-[Hello’s sample list](widgets.md#extension-lists-in-tinycast-dev). The layout cannot enable
+[Hello’s sample list](widgets.md#extension-lists-in-nanocast-dev). The layout cannot enable
 Extensions. Invalid or incomplete arrangements leave the existing layout intact.
 
 `appearance.widgetFlight` holds a flight number such as `"BA282"`. Use `null` to clear it.
@@ -87,8 +87,8 @@ value. `[]` removes every shortcut, and omitting the key leaves the current sele
 
 ## Location
 
-`~/.config/tinycast/settings.json` on stable; another channel suffixes the folder, so Dev uses
-`tinycast-dev` and a fork its bundle ID. `$XDG_CONFIG_HOME` is not read, because an app opened from
+`~/.config/nanocast/settings.json` on stable; another channel suffixes the folder, so Dev uses
+`nanocast-dev` and a fork its bundle ID. `$XDG_CONFIG_HOME` is not read, because an app opened from
 Finder never sees the shell's environment. A symlink is followed and kept: the write lands in its
 target, so a file linked from a dotfiles repository stays linked.
 
